@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'habit.dart'; // Import trang habit.dart
 import 'today.dart'; // Import trang today.dart
+import 'settings/settings_page.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({Key? key}) : super(key: key);
@@ -16,7 +17,8 @@ class _MainScreenState extends State<MainScreen> {
   // Danh sách các trang nội dung mà chúng ta có thể chuyển đổi
   static const List<Widget> _contentPages = <Widget>[
     TodayPage(), // Nội dung ở vị trí 0
-    HabitPage(), // Nội dung ở vị trí 1
+    HabitPage(),
+    SettingsPage(),
   ];
 
   // Hàm này được gọi khi người dùng nhấn vào một nút trên thanh điều hướng
@@ -46,6 +48,12 @@ class _MainScreenState extends State<MainScreen> {
             icon: Icon(Icons.calendar_month_outlined),
             label: 'Thói quen',
             activeIcon: Icon(Icons.calendar_month), // Icon khi được chọn
+          ),
+          // 3. Thêm Item cho Settings
+          BottomNavigationBarItem(
+            icon: Icon(Icons.settings_outlined),
+            label: 'Cài đặt',
+            activeIcon: Icon(Icons.settings),
           ),
         ],
         currentIndex: _selectedIndex,  // Báo cho thanh biết nút nào đang sáng

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "796410944418",
+    "project_id": "betterday-app",
+    "storage_bucket": "betterday-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:796410944418:android:5fa827733fcce1494070fb",
+        "android_client_info": {
+          "package_name": "com.example.betterday_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBQ-nOwSEHAjxO5jZNbwU2yBEamUxlImvQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
