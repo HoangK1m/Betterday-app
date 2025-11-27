@@ -39,6 +39,9 @@ class _SettingsPageState extends State<SettingsPage> {
         bool isLoggedIn = snapshot.hasData;
         User? user = snapshot.data;
 
+        // Kiểm tra trạng thái xác thực email
+        bool isVerified = user?.emailVerified ?? false;
+
         // Lấy tên hiển thị (nếu chưa có tên thì lấy email, hoặc cắt từ email)
         String displayName = user?.displayName ?? "Người dùng";
         if (displayName == "Người dùng" && user?.email != null) {
@@ -51,14 +54,15 @@ class _SettingsPageState extends State<SettingsPage> {
               'Cài đặt',
               style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
             ),
-            backgroundColor: Colors.white,
+            backgroundColor: const Color(0xFFF5F5F7),
             elevation: 0,
           ),
-          backgroundColor: const Color(0xFFF5F5F5), // Màu xám nhạt làm nền
+          backgroundColor: const Color(0xFFF5F5F7), // Màu xám nhạt làm nền
           body: SingleChildScrollView(
             child: Column(
               children: [
                 const SizedBox(height: 10),
+                
                 // 1. HEADER (Thay đổi tùy theo trạng thái đăng nhập)
                 GestureDetector(
                   onTap: () async {
@@ -72,26 +76,51 @@ class _SettingsPageState extends State<SettingsPage> {
                     } else {
                       _handleAuthAction();
                     }
-                  }, // Nếu login rồi thì tắt bấm
+                  }, 
                   child: Container(
                     color: Colors.white,
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
                     child: Row(
                       children: [
-                        // Avatar
-                        CircleAvatar(
-                          radius: 30,
-                          backgroundColor: Colors.grey.shade200,
-                          child: isLoggedIn
-                              ? Text(
-                                  displayName.isNotEmpty ? displayName[0].toUpperCase() : "U",
-                                  style: const TextStyle(fontSize: 20, color: Colors.blue),
-                                )
-                              : const Icon(Icons.person, size: 40, color: Colors.grey),
+                        // --- AVATAR ---
+                        Stack(
+                          children: [
+                            CircleAvatar(
+                              radius: 30,
+                              backgroundColor: Colors.grey.shade200,
+                              // Hiển thị ảnh từ Firebase nếu có, nếu không thì hiện icon
+                              backgroundImage: (isLoggedIn && user?.photoURL != null) 
+                                  ? NetworkImage(user!.photoURL!) 
+                                  : null,
+                              child: isLoggedIn && user?.photoURL == null
+                                  ? Text(
+                                      displayName.isNotEmpty ? displayName[0].toUpperCase() : "U",
+                                      style: const TextStyle(fontSize: 20, color: Colors.blue),
+                                    )
+                                  : (isLoggedIn ? null : const Icon(Icons.person, size: 40, color: Colors.grey)),
+                            ),
+
+                            // Dấu chấm than đỏ (Chỉ hiện khi Đã Login VÀ Chưa xác thực)
+                            if (isLoggedIn && !isVerified)
+                              Positioned(
+                                right: 0,
+                                bottom: 0,
+                                child: Container(
+                                  padding: const EdgeInsets.all(2),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(color: Colors.white, width: 2),
+                                  ),
+                                  child: const Icon(Icons.error, size: 18, color: Colors.red),
+                                ),
+                              ),
+                          ],
                         ),
+                        
                         const SizedBox(width: 15),
                         
-                        // Thông tin user
+                        // --- THÔNG TIN USER ---
                         Expanded(
                           child: isLoggedIn 
                           ? Column( // Đã đăng nhập
@@ -102,9 +131,25 @@ class _SettingsPageState extends State<SettingsPage> {
                                   style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                                 ),
                                 const SizedBox(height: 5),
-                                Text(
-                                  user?.email ?? "",
-                                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                                Row(
+                                  children: [
+                                    // Email
+                                    Flexible(
+                                      child: Text(
+                                        user?.email ?? "",
+                                        style: const TextStyle(fontSize: 12, color: Colors.grey),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    // Dòng cảnh báo chưa xác thực
+                                    if (!isVerified) ...[
+                                      const SizedBox(width: 5),
+                                      const Text(
+                                        "(Chưa xác thực)",
+                                        style: TextStyle(fontSize: 11, color: Colors.red, fontWeight: FontWeight.bold),
+                                      ),
+                                    ]
+                                  ],
                                 ),
                               ],
                             )
@@ -114,8 +159,7 @@ class _SettingsPageState extends State<SettingsPage> {
                             ),
                         ),
                         
-                        // Mũi tên (chỉ hiện khi chưa login)
-                        
+                        // Mũi tên
                         const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
                       ],
                     ),
@@ -129,8 +173,6 @@ class _SettingsPageState extends State<SettingsPage> {
                   color: Colors.white,
                   child: Column(
                     children: [
-                      _buildMenuItem(Icons.dashboard, "Thanh Tab", Colors.blue),
-                      _buildDivider(),
                       _buildMenuItem(Icons.brush, "Giao diện", Colors.blue),
                       _buildDivider(),
                       _buildMenuItem(Icons.access_time_filled, "Ngày & Thời gian", Colors.blue),
@@ -168,7 +210,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(horizontal: 0),
                     child: TextButton(
-                      onPressed: _handleLogout, // Gọi hàm logout mới
+                      onPressed: _handleLogout, 
                       style: TextButton.styleFrom(
                         backgroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 15),

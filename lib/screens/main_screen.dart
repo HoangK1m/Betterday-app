@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'habit.dart'; // Import trang habit.dart
 import 'today.dart'; // Import trang today.dart
 import 'settings/settings_page.dart';
+import 'eisenhower/eisenhower_page.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({Key? key}) : super(key: key);
@@ -17,6 +18,7 @@ class _MainScreenState extends State<MainScreen> {
   // Danh sách các trang nội dung mà chúng ta có thể chuyển đổi
   static const List<Widget> _contentPages = <Widget>[
     TodayPage(), // Nội dung ở vị trí 0
+    EisenhowerPage(),
     HabitPage(),
     SettingsPage(),
   ];
@@ -36,12 +38,19 @@ class _MainScreenState extends State<MainScreen> {
       
       // PHẦN ĐIỀU HƯỚNG: Thanh 2 nút nằm ở dưới cùng
       bottomNavigationBar: BottomNavigationBar(
+        backgroundColor: Colors.white,
         items: const <BottomNavigationBarItem>[
           // Nút 1: "Hôm nay"
           BottomNavigationBarItem(
             icon: Icon(Icons.check_circle_outline),
             label: 'Hôm nay',
             activeIcon: Icon(Icons.check_circle), // Icon khi được chọn
+          ),
+          // Tab 2: Ma trận (Icon 4 ô vuông) - MỚI
+          BottomNavigationBarItem(
+            icon: Icon(Icons.grid_view), // Hoặc dashboard_customize_outlined
+            label: 'Ma trận',
+            activeIcon: Icon(Icons.grid_view_rounded),
           ),
           // Nút 2: "Thói quen"
           BottomNavigationBarItem(

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import '../../models/user_manager.dart';
+import '../../services/auth_service.dart';
 import 'forgot_password_screen.dart';
 
 class EmailLoginScreen extends StatefulWidget {
@@ -17,29 +16,16 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
   bool _isPasswordStep = false;
   bool _obscurePassword = true;
   bool _isLoading = false;
-  
-  // Biến kiểm tra hiển thị nút xóa
   bool _showClearEmailIcon = false; 
-  bool _showClearPassIcon = false; // Thêm biến cho password
-
+  bool _showClearPassIcon = false; 
   String? _emailError;
   String? _passwordError;
 
   @override
   void initState() {
     super.initState();
-    // Lắng nghe thay đổi text để hiện/ẩn nút X
-    _emailController.addListener(() {
-      setState(() {
-        _showClearEmailIcon = _emailController.text.isNotEmpty;
-      });
-    });
-    // Lắng nghe cho password
-    _passwordController.addListener(() {
-      setState(() {
-        _showClearPassIcon = _passwordController.text.isNotEmpty;
-      });
-    });
+    _emailController.addListener(() => setState(() => _showClearEmailIcon = _emailController.text.isNotEmpty));
+    _passwordController.addListener(() => setState(() => _showClearPassIcon = _passwordController.text.isNotEmpty));
   }
 
   @override
@@ -54,7 +40,6 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
     return emailRegex.hasMatch(email);
   }
 
-  // --- BƯỚC 1: NHẬP EMAIL ---
   void _checkEmailAndNext() {
     final email = _emailController.text.trim();
     if (email.isEmpty) {
@@ -70,7 +55,6 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
     });
   }
 
-  // --- BƯỚC 2: XỬ LÝ AUTH ---
   Future<void> _handleAuthAction() async {
     final email = _emailController.text.trim();
     final password = _passwordController.text;
@@ -86,45 +70,33 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
 
     setState(() => _isLoading = true);
 
-    try {
-      // 1. Thử Đăng nhập
-      await FirebaseAuth.instance.signInWithEmailAndPassword(
-        email: email,
-        password: password,
-      );
-      _onAuthSuccess(email); // Truyền email vào để Manager xử lý
-    } on FirebaseAuthException catch (e) {
-      // 2. Nếu chưa có User -> Đăng ký
-      if (e.code == 'user-not-found' || e.code == 'invalid-credential') {
-        try {
-          await FirebaseAuth.instance.createUserWithEmailAndPassword(
-            email: email,
-            password: password,
-          );
-          _onAuthSuccess(email);
-        } on FirebaseAuthException catch (regError) {
-           setState(() {
-            _isLoading = false;
-            _passwordError = regError.message;
-          });
-        }
-      } else if (e.code == 'wrong-password') {
-        setState(() {
-          _isLoading = false;
-          _passwordError = "Mật khẩu không chính xác";
-        });
+    // 1. THỬ ĐĂNG NHẬP
+    String? loginError = await AuthService.instance.loginWithEmail(email, password);
+
+    if (loginError == null) {
+      _onAuthSuccess(email);
+    } else {
+      // 2. THỬ ĐĂNG KÝ (Nếu login thất bại)
+      String? registerError = await AuthService.instance.registerWithEmail(email, password);
+
+      if (registerError == null) {
+        _onAuthSuccess(email);
       } else {
         setState(() {
           _isLoading = false;
-          _passwordError = e.message;
+          if (registerError.contains('đã được đăng ký')) {
+             // Nếu đăng ký báo trùng -> Chứng tỏ email đã có
+             // Mà Login lại thất bại -> Chứng tỏ sai Pass hoặc là acc Google
+             _passwordError = "Mật khẩu không đúng, hãy thử lại.\n(Email này có thể đã được dùng để đăng nhập bằng Google.)";
+          } else {
+             _passwordError = registerError;
+          }
         });
       }
     }
   }
 
   void _onAuthSuccess(String email) {
-    // Gọi Manager để lưu thông tin giả lập DB
-    UserManager.instance.login(email);
     if (mounted) {
       Navigator.of(context).popUntil((route) => route.isFirst);
     }
@@ -157,21 +129,10 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              _isPasswordStep ? "Nhập mật khẩu" : "Đăng nhập / Đăng ký",
-              style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
-            ),
+            Text(_isPasswordStep ? "Nhập mật khẩu" : "Đăng nhập / Đăng ký", style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
             const SizedBox(height: 10),
-
-            Text(
-              _isPasswordStep
-                  ? "Tiếp tục với ${_emailController.text}"
-                  : "Vui lòng nhập email để tiếp tục",
-              style: const TextStyle(color: Colors.grey, fontSize: 16),
-            ),
+            Text(_isPasswordStep ? "Tiếp tục với ${_emailController.text}" : "Vui lòng nhập email để tiếp tục", style: const TextStyle(color: Colors.grey, fontSize: 16)),
             const SizedBox(height: 30),
-
-            // Ô NHẬP LIỆU
             TextField(
               controller: _isPasswordStep ? _passwordController : _emailController,
               obscureText: _isPasswordStep ? _obscurePassword : false,
@@ -184,77 +145,38 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
               decoration: InputDecoration(
                 hintText: _isPasswordStep ? "Mật khẩu" : "Email",
                 errorText: _isPasswordStep ? _passwordError : _emailError,
+                errorMaxLines: 3,
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
                 filled: true,
                 fillColor: Colors.grey.shade100,
-                
-                // --- PHẦN SỬA QUAN TRỌNG: ICON ---
                 suffixIcon: _isPasswordStep
                     ? Row(
-                        mainAxisSize: MainAxisSize.min, // Để icon không chiếm hết chỗ
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          // Nút Xóa (Chỉ hiện khi có chữ)
-                          if (_showClearPassIcon)
-                            IconButton(
-                              icon: const Icon(Icons.cancel, color: Colors.grey),
-                              onPressed: () => _passwordController.clear(),
-                            ),
-                          // Nút Mắt
-                          IconButton(
-                            icon: Icon(_obscurePassword ? Icons.visibility_off : Icons.visibility, color: Colors.grey),
-                            onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
-                          ),
+                          if (_showClearPassIcon) IconButton(icon: const Icon(Icons.cancel, color: Colors.grey), onPressed: () => _passwordController.clear()),
+                          IconButton(icon: Icon(_obscurePassword ? Icons.visibility_off : Icons.visibility, color: Colors.grey), onPressed: () => setState(() => _obscurePassword = !_obscurePassword)),
                         ],
                       )
-                    : (_showClearEmailIcon 
-                        ? IconButton(
-                            icon: const Icon(Icons.cancel, color: Colors.grey),
-                            onPressed: () => _emailController.clear(),
-                          )
-                        : null),
+                    : (_showClearEmailIcon ? IconButton(icon: const Icon(Icons.cancel, color: Colors.grey), onPressed: () => _emailController.clear()) : null),
               ),
             ),
-
             const SizedBox(height: 30),
-
             SizedBox(
               width: double.infinity,
               height: 50,
               child: ElevatedButton(
-                onPressed: _isLoading
-                    ? null
-                    : (_isPasswordStep ? _handleAuthAction : _checkEmailAndNext),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF5C6BC0),
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  elevation: 0,
-                ),
-                child: _isLoading
-                    ? const SizedBox(
-                        height: 20, width: 20,
-                        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)
-                      )
-                    : Text(
-                        _isPasswordStep ? "Đăng nhập / Đăng ký" : "Tiếp tục",
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                      ),
+                onPressed: _isLoading ? null : (_isPasswordStep ? _handleAuthAction : _checkEmailAndNext),
+                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF5C6BC0), foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)), elevation: 0),
+                child: _isLoading ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : Text(_isPasswordStep ? "Đăng nhập / Đăng ký" : "Tiếp tục", style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               ),
             ),
-            // ... (Phần Quên mật khẩu giữ nguyên)
              if (_isPasswordStep)
               Center(
                 child: Padding(
                   padding: const EdgeInsets.only(top: 20.0),
                   child: TextButton(
                     onPressed: () async {
-                      final result = await Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => ForgotPasswordScreen(email: _emailController.text),
-                        ),
-                      );
-
+                      final result = await Navigator.push(context, MaterialPageRoute(builder: (context) => ForgotPasswordScreen(email: _emailController.text)));
                       if (result == true) {
                         setState(() {
                           _isPasswordStep = false;
@@ -263,10 +185,7 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                         });
                       }
                     },
-                    child: const Text(
-                      "Quên Mật khẩu",
-                      style: TextStyle(color: Colors.grey, fontSize: 16),
-                    ),
+                    child: const Text("Quên Mật khẩu", style: TextStyle(color: Colors.grey, fontSize: 16)),
                   ),
                 ),
               ),

@@ -42,7 +42,7 @@ class _HabitPageState extends State<HabitPage> {
     return Scaffold(
       // 1. PHẦN TRÊN (TIÊU ĐỀ VÀ CÁC NÚT BẤM)
       appBar: AppBar(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor, // Nền trong suốt
+        backgroundColor: const Color(0xFFF5F5F7), // Nền trong suốt
         elevation: 0,
         title: Text(
           'Thói quen',
@@ -67,7 +67,7 @@ class _HabitPageState extends State<HabitPage> {
         ],
       ),
       
-      backgroundColor: Colors.white70,
+      backgroundColor: const Color(0xFFF5F5F7),
       // 4. DẤU CỘNG (Floating Action Button) 
       floatingActionButton: Container(
         // Tăng kích thước nút

@@ -15,15 +15,16 @@ class _TodayPageState extends State<TodayPage> {
       // 1. PHẦN 1 (APPBAR TÙY CHỈNH)
       appBar: AppBar(
         // Đặt màu nền và elevation để giống với ảnh
-        backgroundColor: Colors.white,
+        backgroundColor: const Color(0xFFF5F5F7),
         elevation: 0,
         // Dấu 3 gạch (Mở Drawer)
-        leading: IconButton(
-          icon: Icon(Icons.menu, color: Colors.black),
-          onPressed: () {
-            // TODO: Mở Drawer (Scaffold.of(context).openDrawer())
-          },
-        ),
+        // leading: IconButton(
+        //   icon: Icon(Icons.menu, color: Colors.black),
+        //   onPressed: () {
+        //     // TODO: Mở Drawer (Scaffold.of(context).openDrawer())
+        //   },
+        // ),
+        
         // Tiêu đề "Hôm nay"
         title: Text(
           'Hôm nay',
@@ -54,7 +55,7 @@ class _TodayPageState extends State<TodayPage> {
         ],
       ),
       // Đặt màu nền chính của trang
-      backgroundColor: Colors.white70,
+      backgroundColor: const Color(0xFFF5F5F7),
 
       // DẤU CỘNG (Floating Action Button)
       floatingActionButton: Container(

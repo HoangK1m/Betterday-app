@@ -10,28 +10,34 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
-  bool _isLoading = false; // Biến trạng thái loading
+  bool _isLoading = false;
 
-  // Hàm xử lý đăng nhập Google
+  // --- HÀM XỬ LÝ ĐĂNG NHẬP GOOGLE ---
   void _handleGoogleLogin() async {
-    setState(() => _isLoading = true); // Hiện loading
+    setState(() => _isLoading = true);
 
-    // Gọi hàm đăng nhập
-    final user = await AuthService.instance.signInWithGoogle();
-
-    // Tắt loading
-    if (mounted) setState(() => _isLoading = false);
-
-    if (user != null) {
-      // Thành công -> Đóng trang Login
-      if (mounted) {
+    try {
+      final user = await AuthService.instance.signInWithGoogle();
+      
+      if (user != null && mounted) {
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text("Xin chào ${user.displayName}!")),
         );
       }
-    } else {
-      // Thất bại hoặc hủy (Không làm gì cả hoặc hiện thông báo)
+    } catch (e) {
+      // Hiện thông báo lỗi (bao gồm cả thông báo bị chặn nếu trùng email mật khẩu)
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString()), 
+            backgroundColor: Colors.red,
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -62,34 +68,82 @@ class _LoginPageState extends State<LoginPage> {
               style: TextStyle(color: Colors.grey, fontSize: 16),
             ),
             const SizedBox(height: 40),
-
-            // Nút Email
-            ElevatedButton.icon(
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => const EmailLoginScreen()),
-                );
-              },
-              icon: const Icon(Icons.email, color: Colors.white),
-              label: const Text("Đăng nhập bằng Email"),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.blue.shade300,
-                foregroundColor: Colors.white,
-                minimumSize: const Size(double.infinity, 50),
+            
+            // --- NÚT 1: ĐĂNG NHẬP EMAIL (Bo tròn, Chiều cao 55) ---
+            SizedBox(
+              width: double.infinity,
+              height: 55, 
+              child: ElevatedButton(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => const EmailLoginScreen()),
+                  );
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF5C6BC0), // Màu xanh tím
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(30), // Bo tròn viên thuốc
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: const [
+                    Icon(Icons.email, color: Colors.white),
+                    SizedBox(width: 10),
+                    Text(
+                      "Đăng nhập bằng Email",
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    ),
+                  ],
+                ),
               ),
             ),
+            
             const SizedBox(height: 15),
-
-            // Nút Google
-            OutlinedButton.icon(
-              onPressed: _isLoading ? null : _handleGoogleLogin, // Khóa nút khi đang load
-              icon: _isLoading 
-                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.g_mobiledata, size: 30, color: Colors.red),
-              label: Text(_isLoading ? "Đang kết nối..." : "Đăng nhập bằng Google"),
-              style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 15),
+            
+            // --- NÚT 2: ĐĂNG NHẬP GOOGLE (Bo tròn, Chiều cao 55, Icon màu) ---
+            SizedBox(
+              width: double.infinity,
+              height: 55,
+              child: OutlinedButton(
+                onPressed: _isLoading ? null : _handleGoogleLogin,
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: Colors.black,
+                  elevation: 0,
+                  side: const BorderSide(color: Colors.grey), // Viền xám
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(30), // Bo tròn giống hệt nút trên
+                  ),
+                ),
+                child: _isLoading 
+                  ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
+                  : Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        // LOGO GOOGLE CHUẨN MÀU
+                        // Bạn nhớ tải ảnh google_logo.png bỏ vào assets/images/ nhé
+                        Image.asset(
+                          'assets/images/google_logo.png',
+                          height: 24, 
+                          width: 24,
+                          // Nếu chưa có ảnh asset thì dùng tạm dòng dưới này để test (cần mạng):
+                          // image: const NetworkImage('https://upload.wikimedia.org/wikipedia/commons/thumb/c/c1/Google_%22G%22_logo.svg/1200px-Google_%22G%22_logo.svg.png'),
+                        ),
+                        const SizedBox(width: 10),
+                        const Text(
+                          "Đăng nhập bằng Google",
+                          style: TextStyle(
+                            fontSize: 16, 
+                            fontWeight: FontWeight.bold,
+                            color: Colors.black54
+                          ),
+                        ),
+                      ],
+                    ),
               ),
             ),
           ],

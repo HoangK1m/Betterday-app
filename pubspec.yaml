@@ -68,6 +68,8 @@ flutter:
   # assets:
   #   - images/a_dot_burr.jpeg
   #   - images/a_dot_ham.jpeg
+  assets:
+    - assets/images/google_logo.png
   fonts:
     - family: Poppins
       fonts:

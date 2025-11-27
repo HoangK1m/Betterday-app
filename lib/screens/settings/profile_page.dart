@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-// import '../../models/user_manager.dart'; // Tạm thời không dùng UserManager ở đây để tránh xung đột dữ liệu
+import 'package:flutter/services.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -42,6 +42,10 @@ class _ProfilePageState extends State<ProfilePage> {
         title: const Text("Chỉnh sửa biệt danh"),
         content: TextField(
           controller: nameController,
+          maxLength: 25,
+          inputFormatters: [
+            LengthLimitingTextInputFormatter(25),
+          ],
           decoration: const InputDecoration(hintText: "Nhập tên hiển thị"),
           autofocus: true,
         ),
@@ -258,7 +262,20 @@ class _ProfilePageState extends State<ProfilePage> {
     
     // Kiểm tra xem có phải đăng nhập bằng Google không (để hiện mục Liên kết)
     // Cách kiểm tra: xem providerData có chứa 'google.com' không
-    bool isGoogleLogin = _currentUser!.providerData.any((userInfo) => userInfo.providerId == 'google.com');
+    UserInfo? googleInfo;
+    try {
+      googleInfo = _currentUser?.providerData.firstWhere(
+        (info) => info.providerId == 'google.com',
+      );
+    } catch (e) {
+      googleInfo = null;
+    }
+
+    // 2. Lấy tên riêng của Google (Nếu Google không trả về tên thì lấy email)
+    String googleNameDisplay = "";
+    if (googleInfo != null) {
+      googleNameDisplay = googleInfo.displayName ?? googleInfo.email ?? "Đã liên kết";
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -355,15 +372,15 @@ class _ProfilePageState extends State<ProfilePage> {
               const SizedBox(height: 10),
 
               // --- GROUP 2: LIÊN KẾT (Chỉ hiện nếu là Google Login) ---
-              if (isGoogleLogin) 
+              if (googleInfo != null) 
                 Container(
                   color: Colors.white,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: _buildProfileItem(
                     title: "Google", 
-                    value: displayName.isNotEmpty ? displayName : email, 
+                    value: googleNameDisplay, // <-- Dùng tên gốc của Google ở đây
                     onTap: () {},
-                    showArrow: true,
+                    // showArrow: true,
                   ),
                 ),
 
