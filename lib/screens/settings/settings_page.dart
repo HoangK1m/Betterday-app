@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart'; // Import Firebase Auth
-import '../../services/auth_service.dart'; // Import AuthService (để gọi hàm logout)
+import 'package:firebase_auth/firebase_auth.dart'; 
+import '../../services/auth_service.dart'; 
 import 'login_page.dart'; 
 import 'profile_page.dart';
 
@@ -13,40 +13,51 @@ class SettingsPage extends StatefulWidget {
 
 class _SettingsPageState extends State<SettingsPage> {
   
-  // Hàm xử lý khi nhấn vào Header (khi chưa đăng nhập)
   void _handleAuthAction() {
-    // Chuyển sang trang Login
     Navigator.push(
       context,
       MaterialPageRoute(builder: (context) => const LoginPage()),
     );
   }
 
-  // Hàm xử lý đăng xuất
   void _handleLogout() async {
-    // Gọi service để đăng xuất khỏi Firebase
     await AuthService.instance.logout();
-    // Không cần setState vì StreamBuilder sẽ tự động vẽ lại khi phát hiện đã logout
   }
 
   @override
   Widget build(BuildContext context) {
-    // Lắng nghe thay đổi trạng thái đăng nhập từ Firebase
     return StreamBuilder<User?>(
       stream: FirebaseAuth.instance.authStateChanges(),
       builder: (context, snapshot) {
-        // Nếu snapshot có dữ liệu user -> Đã đăng nhập
         bool isLoggedIn = snapshot.hasData;
         User? user = snapshot.data;
 
-        // Kiểm tra trạng thái xác thực email
-        bool isVerified = user?.emailVerified ?? false;
-
-        // Lấy tên hiển thị (nếu chưa có tên thì lấy email, hoặc cắt từ email)
-        String displayName = user?.displayName ?? "Người dùng";
-        if (displayName == "Người dùng" && user?.email != null) {
-            displayName = user!.email!.split('@')[0]; // Lấy phần trước @
+        // --- LOGIC XỬ LÝ THÔNG TIN HIỂN THỊ (QUAN TRỌNG) ---
+        
+        // 1. Lấy Email chuẩn nhất
+        String email = user?.email ?? "";
+        // Nếu email chính rỗng (Google hay bị), tìm trong providerData
+        if (isLoggedIn && email.isEmpty) {
+          for (var profile in user!.providerData) {
+            if (profile.email != null && profile.email!.isNotEmpty) {
+              email = profile.email!;
+              break;
+            }
+          }
         }
+
+        // 2. Kiểm tra Google Login
+        bool isGoogle = user?.providerData.any((info) => info.providerId == 'google.com') ?? false;
+
+        // 3. Logic xác thực: Google -> Luôn True. Email -> Lấy emailVerified
+        bool isVerified = isGoogle ? true : (user?.emailVerified ?? false);
+
+        // 4. Lấy tên hiển thị
+        String displayName = user?.displayName ?? "Người dùng";
+        if (displayName == "Người dùng" && email.isNotEmpty) {
+            displayName = email.split('@')[0]; 
+        }
+        // -----------------------------------------------------
 
         return Scaffold(
           appBar: AppBar(
@@ -57,22 +68,21 @@ class _SettingsPageState extends State<SettingsPage> {
             backgroundColor: const Color(0xFFF5F5F7),
             elevation: 0,
           ),
-          backgroundColor: const Color(0xFFF5F5F7), // Màu xám nhạt làm nền
+          backgroundColor: const Color(0xFFF5F5F7), 
           body: SingleChildScrollView(
             child: Column(
               children: [
                 const SizedBox(height: 10),
                 
-                // 1. HEADER (Thay đổi tùy theo trạng thái đăng nhập)
+                // 1. HEADER
                 GestureDetector(
                   onTap: () async {
                     if (isLoggedIn) {
-                      // Chuyển sang trang Profile và đợi kết quả trả về để update lại tên nếu có sửa
                       await Navigator.push(
                         context,
                         MaterialPageRoute(builder: (context) => const ProfilePage()),
                       );
-                      setState(() {}); // Refresh lại trang Settings sau khi quay về
+                      setState(() {}); 
                     } else {
                       _handleAuthAction();
                     }
@@ -88,7 +98,6 @@ class _SettingsPageState extends State<SettingsPage> {
                             CircleAvatar(
                               radius: 30,
                               backgroundColor: Colors.grey.shade200,
-                              // Hiển thị ảnh từ Firebase nếu có, nếu không thì hiện icon
                               backgroundImage: (isLoggedIn && user?.photoURL != null) 
                                   ? NetworkImage(user!.photoURL!) 
                                   : null,
@@ -100,7 +109,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                   : (isLoggedIn ? null : const Icon(Icons.person, size: 40, color: Colors.grey)),
                             ),
 
-                            // Dấu chấm than đỏ (Chỉ hiện khi Đã Login VÀ Chưa xác thực)
+                            // Dấu chấm than đỏ
                             if (isLoggedIn && !isVerified)
                               Positioned(
                                 right: 0,
@@ -123,7 +132,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         // --- THÔNG TIN USER ---
                         Expanded(
                           child: isLoggedIn 
-                          ? Column( // Đã đăng nhập
+                          ? Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
@@ -133,15 +142,14 @@ class _SettingsPageState extends State<SettingsPage> {
                                 const SizedBox(height: 5),
                                 Row(
                                   children: [
-                                    // Email
+                                    // HIỂN THỊ BIẾN email ĐÃ XỬ LÝ
                                     Flexible(
                                       child: Text(
-                                        user?.email ?? "",
+                                        email, 
                                         style: const TextStyle(fontSize: 12, color: Colors.grey),
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
-                                    // Dòng cảnh báo chưa xác thực
                                     if (!isVerified) ...[
                                       const SizedBox(width: 5),
                                       const Text(
@@ -153,22 +161,21 @@ class _SettingsPageState extends State<SettingsPage> {
                                 ),
                               ],
                             )
-                          : const Text( // Chưa đăng nhập
+                          : const Text(
                               "Đăng nhập hoặc Đăng ký",
                               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
                             ),
                         ),
                         
-                        // Mũi tên
                         const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
                       ],
                     ),
                   ),
                 ),
                 
+                // ... (Phần Menu và Nút Đăng xuất giữ nguyên như cũ)
                 const SizedBox(height: 10),
-
-                // 2. DANH SÁCH MENU (Group 1)
+                // 2. MENU Group 1...
                 Container(
                   color: Colors.white,
                   child: Column(
@@ -187,8 +194,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
 
                 const SizedBox(height: 10),
-
-                // 3. DANH SÁCH MENU (Group 2 - Thông tin)
+                // 3. MENU Group 2...
                 Container(
                   color: Colors.white,
                   child: Column(
@@ -203,8 +209,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
 
                 const SizedBox(height: 10),
-
-                // 4. NÚT ĐĂNG XUẤT (Chỉ hiện khi đã đăng nhập)
+                // 4. Logout Button
                 if (isLoggedIn)
                   Container(
                     width: double.infinity,
@@ -216,10 +221,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         padding: const EdgeInsets.symmetric(vertical: 15),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
-                      child: const Text(
-                        "Đăng xuất",
-                        style: TextStyle(color: Colors.red, fontSize: 16),
-                      ),
+                      child: const Text("Đăng xuất", style: TextStyle(color: Colors.red, fontSize: 16)),
                     ),
                   ),
                 
@@ -232,7 +234,6 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  // Widget hỗ trợ tạo dòng menu
   Widget _buildMenuItem(IconData icon, String title, Color iconColor, {bool isSocial = false}) {
     return ListTile(
       leading: isSocial 

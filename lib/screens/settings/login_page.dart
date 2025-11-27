@@ -22,7 +22,7 @@ class _LoginPageState extends State<LoginPage> {
       if (user != null && mounted) {
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Xin chào ${user.displayName}!")),
+          SnackBar(content: Text("Xin chào ${user.displayName}!"),backgroundColor: Colors.blue,),
         );
       }
     } catch (e) {
@@ -32,7 +32,6 @@ class _LoginPageState extends State<LoginPage> {
           SnackBar(
             content: Text(e.toString()), 
             backgroundColor: Colors.red,
-            duration: const Duration(seconds: 4),
           ),
         );
       }

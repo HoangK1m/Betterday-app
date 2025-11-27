@@ -11,10 +11,12 @@ class AuthService {
 
   User? get currentUser => _auth.currentUser;
 
-  // --- CÁC HÀM EMAIL GIỮ NGUYÊN ---
+  // --- 1. ĐĂNG KÝ EMAIL ---
   Future<String?> registerWithEmail(String email, String password) async {
     try {
       await _auth.createUserWithEmailAndPassword(email: email, password: password);
+      // Bạn có thể gửi email xác thực âm thầm nếu muốn, nhưng không bắt buộc chặn
+      // _auth.currentUser?.sendEmailVerification(); 
       return null;
     } on FirebaseAuthException catch (e) {
       if (e.code == 'weak-password') return 'Mật khẩu quá yếu.';
@@ -25,13 +27,14 @@ class AuthService {
     }
   }
 
+  // --- 2. ĐĂNG NHẬP EMAIL ---
   Future<String?> loginWithEmail(String email, String password) async {
     try {
       await _auth.signInWithEmailAndPassword(email: email, password: password);
       return null;
     } on FirebaseAuthException catch (e) {
       if (e.code == 'user-not-found' || e.code == 'wrong-password' || e.code == 'invalid-credential') {
-        return 'LOGIN_FAILED'; 
+        return 'Tài khoản không đúng hoặc sai mật khẩu.'; 
       }
       return e.message;
     } catch (e) {
@@ -44,9 +47,10 @@ class AuthService {
     await _auth.signOut();
   }
 
-  // --- HÀM ĐĂNG NHẬP GOOGLE (ĐÃ ĐƠN GIẢN HÓA) ---
+  // --- 3. ĐĂNG NHẬP GOOGLE (THUẦN TÚY) ---
   Future<User?> signInWithGoogle() async {
     try {
+      // 1. Lấy thông tin Google
       final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
       if (googleUser == null) return null;
 
@@ -56,24 +60,16 @@ class AuthService {
         idToken: googleAuth.idToken,
       );
 
-      // Đăng nhập thẳng (Firebase tự xử lý việc link account)
+      // 2. Đăng nhập vào Firebase
+      // Vì đã chọn "Create multiple accounts", dòng này LUÔN THÀNH CÔNG
+      // Nó sẽ tự tạo user mới hoặc đăng nhập user cũ tương ứng với Google ID.
       final UserCredential userCredential = await _auth.signInWithCredential(credential);
-      
-      // --- ĐÃ XÓA ĐOẠN KIỂM TRA MẬT KHẨU TẠI ĐÂY ---
-      // Không cần chặn gì cả, cứ cho user vào.
       
       return userCredential.user;
 
-    } on FirebaseAuthException catch (e) {
-      // Chỉ bắt lỗi nếu Firebase thực sự chặn (do settings console)
-      if (e.code == 'account-exists-with-different-credential' || e.code == 'credential-already-in-use') {
-         throw "Email này đã được đăng ký bằng cách khác. Vui lòng kiểm tra lại.";
-      }
-      throw "Lỗi Firebase: ${e.message}";
     } catch (e) {
-      if (e is String) rethrow;
       debugPrint("Lỗi Google: $e");
-      throw "Đã xảy ra lỗi khi đăng nhập Google.";
+      return null; // Hoặc throw lỗi nếu muốn hiện thông báo đỏ
     }
   }
 }

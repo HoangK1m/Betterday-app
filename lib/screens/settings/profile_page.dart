@@ -258,7 +258,15 @@ class _ProfilePageState extends State<ProfilePage> {
     // Lấy dữ liệu trực tiếp từ Firebase User
     String displayName = _currentUser?.displayName ?? "";
     String email = _currentUser?.email ?? "";
-    bool isEmailVerified = _currentUser?.emailVerified ?? false;
+    // Nếu email chính bị rỗng (trường hợp Google đôi khi bị), hãy tìm trong providerData
+    if (email.isEmpty) {
+      for (var profile in _currentUser!.providerData) {
+        if (profile.email != null && profile.email!.isNotEmpty) {
+          email = profile.email!;
+          break;
+        }
+      }
+    }
     
     // Kiểm tra xem có phải đăng nhập bằng Google không (để hiện mục Liên kết)
     // Cách kiểm tra: xem providerData có chứa 'google.com' không
@@ -270,7 +278,9 @@ class _ProfilePageState extends State<ProfilePage> {
     } catch (e) {
       googleInfo = null;
     }
-
+    // Logic xác thực (Google luôn là true)
+    bool isGoogleLogin = googleInfo != null;
+    bool isEmailVerified = isGoogleLogin ? true : (_currentUser?.emailVerified ?? false);
     // 2. Lấy tên riêng của Google (Nếu Google không trả về tên thì lấy email)
     String googleNameDisplay = "";
     if (googleInfo != null) {

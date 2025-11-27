@@ -74,20 +74,19 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
     String? loginError = await AuthService.instance.loginWithEmail(email, password);
 
     if (loginError == null) {
-      _onAuthSuccess(email);
+      _onAuthSuccess();
     } else {
       // 2. THỬ ĐĂNG KÝ (Nếu login thất bại)
       String? registerError = await AuthService.instance.registerWithEmail(email, password);
 
       if (registerError == null) {
-        _onAuthSuccess(email);
+        _onAuthSuccess();
       } else {
         setState(() {
           _isLoading = false;
+          // Nếu báo đã tồn tại -> Chứng tỏ user nhập sai pass của tài khoản cũ
           if (registerError.contains('đã được đăng ký')) {
-             // Nếu đăng ký báo trùng -> Chứng tỏ email đã có
-             // Mà Login lại thất bại -> Chứng tỏ sai Pass hoặc là acc Google
-             _passwordError = "Mật khẩu không đúng, hãy thử lại.\n(Email này có thể đã được dùng để đăng nhập bằng Google.)";
+             _passwordError = "Mật khẩu không đúng.";
           } else {
              _passwordError = registerError;
           }
@@ -96,8 +95,9 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
     }
   }
 
-  void _onAuthSuccess(String email) {
+  void _onAuthSuccess() {
     if (mounted) {
+      // Đóng hết màn hình đăng nhập, về thẳng trang Settings/Main
       Navigator.of(context).popUntil((route) => route.isFirst);
     }
   }
@@ -133,6 +133,7 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
             const SizedBox(height: 10),
             Text(_isPasswordStep ? "Tiếp tục với ${_emailController.text}" : "Vui lòng nhập email để tiếp tục", style: const TextStyle(color: Colors.grey, fontSize: 16)),
             const SizedBox(height: 30),
+            
             TextField(
               controller: _isPasswordStep ? _passwordController : _emailController,
               obscureText: _isPasswordStep ? _obscurePassword : false,
@@ -160,7 +161,9 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                     : (_showClearEmailIcon ? IconButton(icon: const Icon(Icons.cancel, color: Colors.grey), onPressed: () => _emailController.clear()) : null),
               ),
             ),
+            
             const SizedBox(height: 30),
+            
             SizedBox(
               width: double.infinity,
               height: 50,
@@ -170,6 +173,7 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                 child: _isLoading ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : Text(_isPasswordStep ? "Đăng nhập / Đăng ký" : "Tiếp tục", style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               ),
             ),
+            
              if (_isPasswordStep)
               Center(
                 child: Padding(
