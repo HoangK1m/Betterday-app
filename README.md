@@ -1,16 +1,17 @@
 # betterday_app
 
-A new Flutter project.
+Ứng dụng Flutter mới – điểm khởi đầu cho dự án của bạn.
 
 ## Getting Started
 
-This project is a starting point for a Flutter application.
+Dự án này giúp bạn nhanh chóng bắt đầu với Flutter.
 
-A few resources to get you started if this is your first Flutter project:
+Tài nguyên hữu ích
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+Lab: Hướng dẫn viết ứng dụng Flutter đầu tiên
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Cookbook: Các ví dụ Flutter thường dùng
+
+Hỗ trợ thêm
+
+Xem tài liệu trực tuyến Flutter để có hướng dẫn, ví dụ, và toàn bộ API reference.
