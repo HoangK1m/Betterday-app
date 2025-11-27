@@ -36,7 +36,10 @@ class MyApp extends StatelessWidget {
         // This works for code too, not just values: Most code changes can be
         // tested with just a hot reload.
         fontFamily: 'Poppins',
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.lightBlue),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color.fromARGB(255, 33, 150, 243), // Màu xanh bạn yêu cầu
+          primary: const Color.fromARGB(255, 33, 150, 243),   // Ép màu chính
+        ),
       ),
       home: const MainScreen(),
     );

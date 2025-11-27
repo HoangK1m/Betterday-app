@@ -80,7 +80,7 @@ class _LoginPageState extends State<LoginPage> {
                   );
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF5C6BC0), // Màu xanh tím
+                  backgroundColor: const Color(0xFF2196F3), // Màu xanh tím
                   foregroundColor: Colors.white,
                   elevation: 0,
                   shape: RoundedRectangleBorder(

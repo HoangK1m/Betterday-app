@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import '../../models/habit_model.dart';
+import '../../services/habit_service.dart';
+import 'add_habit_screen.dart';
 
 class TodayPage extends StatefulWidget {
   const TodayPage({Key? key}) : super(key: key);
@@ -8,236 +11,146 @@ class TodayPage extends StatefulWidget {
 }
 
 class _TodayPageState extends State<TodayPage> {
-  // Biến theo dõi tab bottom nav (trong ảnh là tab 'check')
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // 1. PHẦN 1 (APPBAR TÙY CHỈNH)
+      backgroundColor: const Color(0xFFF5F5F7),
       appBar: AppBar(
-        // Đặt màu nền và elevation để giống với ảnh
         backgroundColor: const Color(0xFFF5F5F7),
         elevation: 0,
-        // Dấu 3 gạch (Mở Drawer)
-        // leading: IconButton(
-        //   icon: Icon(Icons.menu, color: Colors.black),
-        //   onPressed: () {
-        //     // TODO: Mở Drawer (Scaffold.of(context).openDrawer())
-        //   },
-        // ),
-        
-        // Tiêu đề "Hôm nay"
-        title: Text(
-          'Hôm nay',
-          style: TextStyle(
-            color: Colors.black,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        // Căn giữa tiêu đề (Nếu cần, mặc định trên iOS là giữa)
-        // centerTitle: true, 
-        
-        // Các nút bấm bên phải
+        title: const Text('Hôm nay', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
         actions: [
-          // Nút "truyền động lực"
-          IconButton(
-            icon: Icon(Icons.access_time_filled_outlined, color: Colors.black54), // Biểu tượng đồng hồ/lịch sử
-            onPressed: () {
-              // TODO: Thêm hành động cho nút "truyền động lực"
-            },
-          ),
-          // Nút 3 chấm "cài đặt"
-          IconButton(
-            icon: Icon(Icons.more_vert, color: Colors.black54), // Nút 3 chấm
-            onPressed: () {
-              // TODO: Thêm hành động cho nút cài đặt
-            },
-          ),
+          IconButton(icon: const Icon(Icons.access_time_filled_outlined, color: Colors.black54), onPressed: () {}),
+          IconButton(icon: const Icon(Icons.more_vert, color: Colors.black54), onPressed: () {}),
         ],
       ),
-      // Đặt màu nền chính của trang
-      backgroundColor: const Color(0xFFF5F5F7),
-
-      // DẤU CỘNG (Floating Action Button)
-      floatingActionButton: Container(
-        // Tăng kích thước nút
-        height: 65.0,
-        width: 65.0,
+      
+      // Nút FAB luôn hiện để thêm mới
+      floatingActionButton: SizedBox(
+        height: 65.0, width: 65.0,
         child: FloatingActionButton(
           onPressed: () {
-            // TODO: Thêm hành động cho nút +
+             Navigator.push(context, MaterialPageRoute(builder: (context) => const AddHabitScreen()));
           },
-          child: Icon(
-            Icons.add,
-            color: Colors.white, // Màu của dấu +
-            size: 38, // Kích thước icon
-          ),
-          shape: CircleBorder(),
-          backgroundColor: Colors.blue, // Nền trắng
-          // Elevation để tạo shadow
-          elevation: 8.0, 
+          shape: const CircleBorder(),
+          backgroundColor: Colors.blue,
+          elevation: 8.0,
+          child: const Icon(Icons.add, color: Colors.white, size: 38),
         ),
       ),
-      body: SingleChildScrollView(
-        child: _buildHabitListContainer(), // Gọi hàm mới để tạo card
-      ),
-    );
-  }
+      
+      // BODY: Sử dụng StreamBuilder làm gốc để quyết định giao diện
+      body: StreamBuilder<List<Habit>>(
+        stream: HabitService.instance.getHabitsByDate(DateTime.now()),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) return const Center(child: Text("Lỗi tải dữ liệu"));
+          if (snapshot.connectionState == ConnectionState.waiting) {
+             return const Center(child: CircularProgressIndicator());
+          }
 
+          final habits = snapshot.data ?? [];
 
-  Widget _buildHabitListContainer() {
-    return Container(
-      // Các thuộc tính giống hệt card bên habit.dart
-      margin: EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
-      padding: EdgeInsets.all(16.0),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20.0),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
-            spreadRadius: 2,
-            blurRadius: 10,
-            offset: Offset(0, 5),
-          ),
-        ],
-      ),
-      child: _buildHabitList(), // Nội dung bên trong card
-    );
-  }
+          // TRƯỜNG HỢP 1: KHÔNG CÓ THÓI QUEN -> HIỆN GIAO DIỆN TRỐNG (MẶT TRĂNG)
+          if (habits.isEmpty) {
+            return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  // Thay Icon này bằng Image.asset('assets/images/moon.png') của bạn
+                  Icon(Icons.nightlight_round, size: 100, color: Colors.blue.shade200), 
+                  const SizedBox(height: 20),
+                  const Text(
+                    "Không có nhiệm vụ hôm nay",
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    "Đã khuya rồi, nghỉ ngơi sớm nhé",
+                    style: TextStyle(color: Colors.grey),
+                  ),
+                  const SizedBox(height: 100), // Đẩy nội dung lên một chút cho đẹp
+                ],
+              ),
+            );
+          }
 
-  /// Widget xây dựng danh sách thói quen (Phần 2)
-  Widget _buildHabitList() {
-    // Sử dụng ListView để có thể cuộn
-    return Column(
-      children: [
-        // Tiêu đề "THÓI QUEN"
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              'THÓI QUEN',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-                color: Colors.grey[600],
+          // TRƯỜNG HỢP 2: CÓ THÓI QUEN -> HIỆN KHUNG TRẮNG DANH SÁCH
+          return SingleChildScrollView(
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
+              padding: const EdgeInsets.all(16.0),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20.0),
+                boxShadow: [
+                  BoxShadow(color: Colors.grey.withOpacity(0.1), spreadRadius: 2, blurRadius: 10, offset: const Offset(0, 5)),
+                ],
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('THÓI QUEN (${habits.length})', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.grey[600])),
+                      const Icon(Icons.expand_more, color: Colors.grey, size: 20),
+                    ],
+                  ),
+                  const SizedBox(height: 15),
+                  
+                  // List items
+                  ListView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    padding: EdgeInsets.zero,
+                    itemCount: habits.length,
+                    itemBuilder: (context, index) {
+                      final habit = habits[index];
+                      return _buildHabitItem(habit);
+                    },
+                  ),
+                ],
               ),
             ),
-            Row(
-              children: [
-                Text('3', style: TextStyle(color: Colors.grey, fontSize: 14)),
-                SizedBox(width: 4),
-                Icon(Icons.expand_more, color: Colors.grey, size: 20),
-              ],
-            ),
-          ],
-        ),
-        SizedBox(height: 15),
-
-        // Danh sách các item
-        // Item "Check-in mỗi ngày"
-        ListView(
-          shrinkWrap: true,
-          physics: NeverScrollableScrollPhysics(),
-          padding: EdgeInsets.zero,
-          children: [
-            // Danh sách các item
-            _buildHabitItem(
-              iconData: Icons.emoji_emotions,
-              iconColor: Colors.green,
-              backgroundColor: Colors.green.shade100,
-              title: 'Check-in mỗi ngày',
-              subtitle: 'Hôm nay',
-            ),
-            _buildHabitItem(
-              iconData: Icons.bakery_dining,
-              iconColor: Colors.red,
-              backgroundColor: Colors.red.shade100,
-              title: 'Ăn sáng',
-              subtitle: 'Hôm nay',
-            ),
-            _buildHabitItem(
-              iconData: Icons.check,
-              iconColor: Colors.blue,
-              backgroundColor: Colors.transparent,
-              title: 'Đọc sách',
-              subtitle: 'Hôm nay',
-              useCheckIcon: true,
-            ),
-          ],
-        ),
-      ],
+          );
+        },
+      ),
     );
   }
 
-  /// Widget con để xây dựng từng item thói quen
-  Widget _buildHabitItem({
-    required IconData iconData,
-    required Color iconColor,
-    required Color backgroundColor,
-    required String title,
-    required String subtitle,
-    bool useCheckIcon = false, // Biến để xác định dùng icon check hay icon tròn
-  }) {
-    Widget habitIcon;
+  Widget _buildHabitItem(Habit habit) {
+    bool isCompleted = habit.isCompletedToday;
 
-    if (useCheckIcon) {
-      // Dùng icon check viền xanh như "Đọc sách"
-      habitIcon = Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: Colors.blue.shade200, width: 2),
-        ),
-        child: Icon(
-          iconData,
-          color: Colors.blue,
-          size: 24,
-        ),
-      );
-    } else {
-      // Dùng icon có nền màu
-      habitIcon = Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          color: backgroundColor,
-          shape: BoxShape.circle,
-        ),
-        child: Icon(
-          iconData,
-          color: iconColor,
-          size: 24,
-        ),
-      );
-    }
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12.0),
-      child: Row(
-        children: [
-          // Icon thói quen
-          habitIcon,
-          SizedBox(width: 16),
-          // Tên thói quen
-          Expanded(
-            child: Text(
-              title,
-              style: TextStyle(
-                fontSize: 16,
+    return GestureDetector(
+      onTap: () async {
+        await HabitService.instance.toggleCheckIn(habit);
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12.0),
+        child: Row(
+          children: [
+            Container(
+              width: 36, height: 36,
+              decoration: BoxDecoration(
+                color: isCompleted ? habit.color.withOpacity(0.2) : Colors.grey.shade100,
+                shape: BoxShape.circle,
+                border: isCompleted ? Border.all(color: habit.color, width: 2) : null,
+              ),
+              child: isCompleted 
+                ? Icon(Icons.check, color: habit.color, size: 20)
+                : Center(child: Text(habit.iconCode, style: const TextStyle(fontSize: 18))),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Text(habit.title, style: TextStyle(
+                fontSize: 16, 
                 fontWeight: FontWeight.w500,
-              ),
+                decoration: isCompleted ? TextDecoration.lineThrough : null,
+                color: isCompleted ? Colors.grey : Colors.black
+              )),
             ),
-          ),
-          // Phụ đề (Hôm nay)
-          Text(
-            subtitle,
-            style: TextStyle(
-              color: Colors.grey,
-              fontSize: 14,
-            ),
-          ),
-        ],
+            const Text("Hôm nay", style: TextStyle(color: Colors.grey, fontSize: 14)),
+          ],
+        ),
       ),
     );
   }

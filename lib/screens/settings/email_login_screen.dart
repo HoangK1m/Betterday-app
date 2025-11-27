@@ -169,7 +169,7 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
               height: 50,
               child: ElevatedButton(
                 onPressed: _isLoading ? null : (_isPasswordStep ? _handleAuthAction : _checkEmailAndNext),
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF5C6BC0), foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)), elevation: 0),
+                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2196F3), foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)), elevation: 0),
                 child: _isLoading ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : Text(_isPasswordStep ? "Đăng nhập / Đăng ký" : "Tiếp tục", style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               ),
             ),

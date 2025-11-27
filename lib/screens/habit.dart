@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart'; // Cần thêm thư viện intl: flutter pub add intl
+import 'package:intl/intl.dart';
+import 'add_habit_screen.dart';
+import '../../models/habit_model.dart';
+import '../../services/habit_service.dart';
 
 class HabitPage extends StatefulWidget {
   const HabitPage({Key? key}) : super(key: key);
@@ -9,305 +12,266 @@ class HabitPage extends StatefulWidget {
 }
 
 class _HabitPageState extends State<HabitPage> {
-  // Biến theo dõi ngày đang được chọn (tính theo weekday, 1 = T2, 7 = CN)
-  int _selectedWeekday = DateTime.now().weekday; // Chọn ngày hiện tại
-
-  // Biến theo dõi tab bottom nav
-  // int _selectedBottomNavIndex = 3;
-  
-  // Danh sách các thứ cố định trong tuần
+  DateTime _selectedDate = DateTime.now();
   final List<String> _weekDays = ['Th 2', 'Th 3', 'Th 4', 'Th 5', 'Th 6', 'Th 7', 'CN'];
   
-  // Dữ liệu giả lập cho thói quen
-  final List<Map<String, dynamic>> _habits = [
-    {
-      'icon': '😊', // Dùng emoji cho icon
-      'name': 'Check-in mỗi ngày',
-      'days': 0
-    },
-    {
-      'icon': '🍞', // Dùng emoji cho icon
-      'name': 'Ăn sáng',
-      'days': 0
-    },
-    {
-      'icon': 'book', // Dùng IconData
-      'name': 'Đọc sách',
-      'days': 1
-    },
-  ];
+  // Thứ tự hiển thị các nhóm
+  final List<String> _groupOrder = ["Sáng", "Trưa", "Chiều", "Tối", "Khác"];
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // 1. PHẦN TRÊN (TIÊU ĐỀ VÀ CÁC NÚT BẤM)
+      backgroundColor: const Color(0xFFF5F5F7),
       appBar: AppBar(
-        backgroundColor: const Color(0xFFF5F5F7), // Nền trong suốt
+        backgroundColor: const Color(0xFFF5F5F7),
         elevation: 0,
-        title: Text(
-          'Thói quen',
-          style: TextStyle(
-            color: Colors.black,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
+        title: const Text('Thói quen', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
         actions: [
           IconButton(
-            icon: Icon(Icons.access_time, color: Colors.black54),
-            onPressed: () {},
-          ),
-          IconButton(
-            icon: Icon(Icons.article_outlined, color: Colors.black54),
-            onPressed: () {},
-          ),
-          IconButton(
-            icon: Icon(Icons.tune_outlined, color: Colors.black54),
-            onPressed: () {},
+            icon: const Icon(Icons.calendar_today, color: Colors.black54), 
+            onPressed: () async {
+              final picked = await showDatePicker(
+                context: context, initialDate: _selectedDate, firstDate: DateTime(2023), lastDate: DateTime(2030),
+              );
+              if (picked != null) setState(() => _selectedDate = picked);
+            }
           ),
         ],
       ),
-      
-      backgroundColor: const Color(0xFFF5F5F7),
-      // 4. DẤU CỘNG (Floating Action Button) 
-      floatingActionButton: Container(
-        // Tăng kích thước nút
-        height: 65.0,
-        width: 65.0,
+      floatingActionButton: SizedBox(
+        height: 65.0, width: 65.0,
         child: FloatingActionButton(
-          onPressed: () {
-            // TODO: Thêm hành động cho nút +
-          },
-          child: Icon(
-            Icons.add,
-            color: Colors.white, // Màu của dấu +
-            size: 38, // Kích thước icon
-          ),
-          shape: CircleBorder(),
-          backgroundColor: Colors.blue, // Nền trắng
-          // Elevation để tạo shadow
-          elevation: 8.0, 
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const AddHabitScreen())),
+          shape: const CircleBorder(), backgroundColor: Colors.blue, elevation: 8.0,
+          child: const Icon(Icons.add, color: Colors.white, size: 38),
         ),
       ),
-      
-      // Thân trang
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            // 2. PHẦN 2 (LỊCH NGANG)
-            _buildCalendarView(),
-            
-            // 3. PHẦN 3 (NỘI DUNG HABIT)
-            _buildHabitListContainer(),
-          ],
-        ),
+      body: Column(
+        children: [
+          _buildCalendarView(),
+          Expanded(
+            child: StreamBuilder<List<Habit>>(
+              stream: HabitService.instance.getHabitsByDate(_selectedDate),
+              builder: (context, snapshot) {
+                if (snapshot.hasError) return const Center(child: Text("Lỗi tải dữ liệu"));
+                if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+                
+                final habits = snapshot.data!;
+                if (habits.isEmpty) return _buildEmptyState();
+
+                // --- LOGIC PHÂN NHÓM ---
+                // 1. Tạo Map chứa danh sách thói quen theo từng nhóm
+                Map<String, List<Habit>> groupedHabits = {};
+                for (var group in _groupOrder) {
+                  groupedHabits[group] = [];
+                }
+                
+                // 2. Phân loại thói quen vào các nhóm
+                for (var habit in habits) {
+                  if (groupedHabits.containsKey(habit.group)) {
+                    groupedHabits[habit.group]!.add(habit);
+                  } else {
+                    // Nếu nhóm lạ (hoặc dữ liệu cũ chưa có group), cho vào Khác
+                    groupedHabits['Khác']!.add(habit);
+                  }
+                }
+
+                return ListView(
+                  padding: const EdgeInsets.only(bottom: 80),
+                  children: _groupOrder.map((groupName) {
+                    final groupList = groupedHabits[groupName]!;
+                    // Chỉ hiện nhóm nào có dữ liệu
+                    if (groupList.isEmpty) return const SizedBox.shrink();
+
+                    return HabitGroupSection(
+                      groupName: groupName,
+                      habits: groupList,
+                    );
+                  }).toList(),
+                );
+              }
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+  
+  // Widget hiển thị khi không có dữ liệu
+  Widget _buildEmptyState() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.alarm, size: 100, color: Colors.blue.shade200),
+          const SizedBox(height: 20),
+          Text("Ngày ${DateFormat('dd/MM').format(_selectedDate)} chưa có thói quen", style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          const Text("Mọi việc nhỏ đều quan trọng", style: TextStyle(color: Colors.grey)),
+        ],
       ),
     );
   }
 
-  /// Widget xây dựng giao diện lịch ngang (Phần 2) - CỐ ĐỊNH 7 NGÀY
   Widget _buildCalendarView() {
-    // Lấy ngày hiện tại
-    DateTime now = DateTime.now();
-    // Tính toán ngày đầu tiên của tuần (Thứ 2)
-    DateTime startOfWeek = now.subtract(Duration(days: now.weekday - 1));
-
+    DateTime startOfWeek = _selectedDate.subtract(Duration(days: _selectedDate.weekday - 1));
     return Container(
-      height: 80,
-      padding: EdgeInsets.symmetric(vertical: 10),
+      height: 80, padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
-        // Dùng Row để hiển thị 7 ngày
-        mainAxisAlignment: MainAxisAlignment.spaceAround, // Chia đều không gian
+        mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: List.generate(7, (index) {
-          // index 0 = T2, index 6 = CN
           final dayName = _weekDays[index];
-          // Tính ngày cho từng item
           final date = startOfWeek.add(Duration(days: index));
-          // index + 1 là weekday (1-7)
-          final isSelected = (index + 1 == _selectedWeekday); 
-
+          final isSelected = date.year == _selectedDate.year && date.month == _selectedDate.month && date.day == _selectedDate.day;
           return GestureDetector(
-            onTap: () {
-              setState(() {
-                _selectedWeekday = index + 1; // Cập nhật ngày được chọn
-              });
-            },
-            child: _buildDayItem(
-              dayName,
-              DateFormat('d').format(date), // Chỉ lấy số ngày
-              isSelected,
+            onTap: () => setState(() => _selectedDate = date),
+            child: Container(
+              width: 50, color: Colors.transparent,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(dayName, style: TextStyle(fontSize: 12, color: isSelected ? Colors.blue : Colors.grey)),
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(color: isSelected ? Colors.blue : Colors.transparent, shape: BoxShape.circle),
+                    child: Text(DateFormat('d').format(date), style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: isSelected ? Colors.white : Colors.black)),
+                  ),
+                ],
+              ),
             ),
           );
         }),
       ),
     );
   }
+}
 
-  /// Widget xây dựng từng ngày trong lịch
-  Widget _buildDayItem(String dayOfWeek, String date, bool isSelected) {
-    return Container(
-      width: 50,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            dayOfWeek,
-            style: TextStyle(
-              fontSize: 12,
-              color: isSelected ? Colors.blue : Colors.grey,
-            ),
-          ),
-          SizedBox(height: 6),
-          Container(
-            padding: EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: isSelected ? Colors.blue : Colors.transparent,
-              shape: BoxShape.circle,
-            ),
-            child: Text(
-              date,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
-                color: isSelected ? Colors.white : Colors.black,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+// --- WIDGET CON ĐỂ HIỂN THỊ TỪNG NHÓM (Có chức năng đóng mở) ---
+class HabitGroupSection extends StatefulWidget {
+  final String groupName;
+  final List<Habit> habits;
 
-  /// Widget bọc toàn bộ danh sách thói quen (Phần 3) trong 1 card
-  Widget _buildHabitListContainer() {
+  const HabitGroupSection({super.key, required this.groupName, required this.habits});
+
+  @override
+  State<HabitGroupSection> createState() => _HabitGroupSectionState();
+}
+
+class _HabitGroupSectionState extends State<HabitGroupSection> {
+  bool _isExpanded = true; // Mặc định là mở
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
-      margin: EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
-      padding: EdgeInsets.all(16.0),
+      margin: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+      padding: const EdgeInsets.all(16.0),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20.0), // Bo góc
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withOpacity(0.1), // Màu shadow
-            spreadRadius: 2,
-            blurRadius: 10,
-            offset: Offset(0, 5), // Vị trí shadow
-          ),
-        ],
+        borderRadius: BorderRadius.circular(20.0),
+        boxShadow: [BoxShadow(color: Colors.grey.withOpacity(0.1), spreadRadius: 2, blurRadius: 10, offset: const Offset(0, 5))],
       ),
       child: Column(
         children: [
-          // Tiêu đề "Khác"
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Khác',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
+          // HEADER NHÓM (Ví dụ: Sáng     1 v)
+          InkWell(
+            onTap: () {
+              setState(() {
+                _isExpanded = !_isExpanded;
+              });
+            },
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  widget.groupName, 
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black87)
                 ),
-              ),
-              Row(
-                children: [
-                  Text(
-                    '${_habits.length}', // Đếm số habit
-                    style: TextStyle(color: Colors.grey, fontSize: 16),
-                  ),
-                  SizedBox(width: 4),
-                  Icon(Icons.expand_more, color: Colors.grey),
-                ],
-              ),
-            ],
+                Row(
+                  children: [
+                    Text("${widget.habits.length}", style: const TextStyle(color: Colors.grey, fontSize: 14)),
+                    const SizedBox(width: 8),
+                    Icon(
+                      _isExpanded ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_right,
+                      color: Colors.grey,
+                      size: 20,
+                    ),
+                  ],
+                )
+              ],
+            ),
           ),
-          SizedBox(height: 10),
           
-          // Dùng Expanded để ListView lấp đầy phần còn lại của card
-          ListView(
-            // 1. Co lại vừa đủ nội dung
-            shrinkWrap: true, 
-            // 2. Tắt cuộn của ListView này (để SingleChildScrollView bên ngoài cuộn)
-            physics: NeverScrollableScrollPhysics(), 
-            
-            padding: EdgeInsets.zero, // Xóa khoảng trống thừa
-            children: _habits.map((habit) {
-              return _buildHabitItem(habit);
-            }).toList(),
-          ),
+          // DANH SÁCH THÓI QUEN (Hiện/Ẩn dựa trên _isExpanded)
+          if (_isExpanded) ...[
+            const SizedBox(height: 10), // Khoảng cách giữa header và list
+            ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: widget.habits.length,
+              separatorBuilder: (context, index) => const Divider(height: 20, color: Colors.transparent), // Khoảng cách giữa các item
+              itemBuilder: (context, index) {
+                final habit = widget.habits[index];
+                return _buildHabitItem(habit);
+              },
+            ),
+          ]
         ],
       ),
     );
   }
-  
-  /// Widget xây dựng từng item thói quen
-  Widget _buildHabitItem(Map<String, dynamic> habit) {
-    Widget iconWidget;
-    
-    // Kiểm tra loại icon
-    if (habit['days'] == 1) { // Giả lập 'Đọc sách' đã check
-       iconWidget = Icon(
-          Icons.check_circle,
-          color: Colors.blue[600],
-          size: 32,
-        );
-    } else if (habit['icon'] == 'book') { // Trường hợp chưa check
-       iconWidget = Icon(
-          Icons.check_circle_outline, // Icon viền
-          color: Colors.grey[300],
-          size: 32,
-        );
-    }
-     else {
-      // Icon là emoji
-      iconWidget = CircleAvatar(
-        radius: 16,
-        backgroundColor: Colors.grey[200], // Màu nền cho emoji
-        child: Text(
-          habit['icon'],
-          style: TextStyle(fontSize: 20),
-        ),
-      );
-    }
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12.0),
+  Widget _buildHabitItem(Habit habit) {
+    bool isCompleted = habit.isCompletedToday;
+    return GestureDetector(
+      onTap: () async {
+        await HabitService.instance.toggleCheckIn(habit);
+      },
       child: Row(
         children: [
-          // Icon
-          iconWidget,
-          SizedBox(width: 16),
-          // Tên thói quen
+          // Icon tròn
+          Container(
+            width: 40, height: 40,
+            decoration: BoxDecoration(
+              color: isCompleted ? habit.color.withOpacity(0.2) : habit.color.withOpacity(0.1),
+              shape: BoxShape.circle,
+              border: isCompleted ? Border.all(color: habit.color, width: 2) : null,
+            ),
+            child: isCompleted 
+              ? Icon(Icons.check, color: habit.color, size: 24)
+              : Center(child: Text(habit.iconCode, style: const TextStyle(fontSize: 20))),
+          ),
+          const SizedBox(width: 16),
+          
+          // Tên và Kỷ lục
           Expanded(
-            child: Text(
-              habit['name'],
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w500,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  habit.title, 
+                  style: TextStyle(
+                    fontSize: 16, 
+                    fontWeight: FontWeight.w500,
+                    decoration: isCompleted ? TextDecoration.lineThrough : null,
+                    color: isCompleted ? Colors.grey : Colors.black87
+                  )
+                ),
+                // Có thể thêm dòng subtitle nếu muốn giống hình mẫu (Kỷ lục hiện tại...)
+              ],
             ),
           ),
-          // Thông tin "Total Days"
+          
+          // Số ngày hoàn thành bên phải (Giống hình mẫu là số 0)
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(
-                '${habit['days']}',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              Text(
-                'Total Days',
-                style: TextStyle(
-                  color: Colors.grey,
-                  fontSize: 12,
-                ),
-              ),
+              Text('${habit.completedDays}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              const Text('Tổng ngày', style: TextStyle(color: Colors.grey, fontSize: 10)),
             ],
           ),
         ],
       ),
     );
   }
-
 }
