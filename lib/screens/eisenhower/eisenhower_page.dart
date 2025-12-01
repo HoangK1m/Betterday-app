@@ -1,99 +1,106 @@
 import 'package:flutter/material.dart';
-import 'eisenhower_detail_page.dart'; // Import trang chi tiết vừa tạo
+import 'package:intl/intl.dart'; // Để format ngày tháng
+import '../../models/task_model.dart';
+import '../../services/task_service.dart';
+import 'eisenhower_detail_page.dart';
+import 'add_task_sheet.dart';
 
-class EisenhowerPage extends StatelessWidget {
+class EisenhowerPage extends StatefulWidget {
   const EisenhowerPage({super.key});
+
+  @override
+  State<EisenhowerPage> createState() => _EisenhowerPageState();
+}
+
+class _EisenhowerPageState extends State<EisenhowerPage> {
+  // Biến trạng thái: Có ẩn nhiệm vụ đã hoàn thành không?
+  bool _hideCompleted = false;
+
+  void _showQuickAddSheet() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => AddTaskSheet(
+        quadrant: "I",
+        onSave: (title, priority, date, hasTime, reminder, repeat) async {
+          await TaskService.instance.addTask(
+            title: title, 
+            quadrant: "I", 
+            priority: priority, 
+            dueDate: date,
+            hasTime: hasTime,
+            reminder: reminder,
+            repeat: repeat,
+          );
+        },
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F7),
       appBar: AppBar(
+        // [ĐÃ SỬA] Xóa leading (nút mắt bên trái)
         title: const Text(
           'Ma trận Eisenhower',
-          style: TextStyle(
-            color: Colors.black,
-            fontWeight: FontWeight.bold,
-            fontSize: 22,
-          ),
+          style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 24),
         ),
+        centerTitle: false,
         backgroundColor: const Color(0xFFF5F5F7),
         elevation: 0,
+        // [ĐÃ SỬA] Chuyển nút mắt sang bên phải, Xóa nút 3 chấm
         actions: [
           IconButton(
-            icon: const Icon(Icons.more_vert, color: Colors.black),
-            onPressed: () {},
+            icon: Icon(
+              _hideCompleted ? Icons.visibility_off : Icons.visibility,
+              color: Colors.black54,
+            ),
+            tooltip: _hideCompleted ? "Hiện task đã xong" : "Ẩn task đã xong",
+            onPressed: () {
+              setState(() {
+                _hideCompleted = !_hideCompleted;
+              });
+            },
           ),
+          const SizedBox(width: 8), // Khoảng cách nhỏ lề phải
         ],
       ),
       
-      // SỬA LẠI FAB CHO ĐỒNG BỘ SIZE 65x65
-      floatingActionButton: Container(
-        height: 65.0,
-        width: 65.0,
+      floatingActionButton: SizedBox(
+        height: 65.0, width: 65.0,
         child: FloatingActionButton(
-          onPressed: () {
-            // Hành động thêm nhanh (chung)
-          },
+          onPressed: _showQuickAddSheet,
           shape: const CircleBorder(),
-          backgroundColor: const Color.fromARGB(255, 33, 150, 243), // Màu xanh tím
-          elevation: 8.0,
-          child: const Icon(
-            Icons.add,
-            color: Colors.white,
-            size: 38,
-          ),
+          backgroundColor: const Color(0xFF2196F3),
+          elevation: 4.0,
+          child: const Icon(Icons.add, color: Colors.white, size: 38),
         ),
       ),
       
       body: Padding(
-        padding: const EdgeInsets.all(12.0),
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
         child: Column(
           children: [
-            // HÀNG TRÊN
+            const SizedBox(height: 10),
             Expanded(
               child: Row(
                 children: [
-                  _buildQuadrant(
-                    context,
-                    roman: "I",
-                    title: "Khẩn cấp và Quan trọng",
-                    subtitle: "Ghi lại công việc \"Làm ngay lập tức\"",
-                    color: Colors.redAccent,
-                  ),
+                  _buildQuadrant(context, "I", "Khẩn cấp và Quan trọng", "Ghi lại công việc \"Làm ngay lập tức\"", Colors.redAccent),
                   const SizedBox(width: 12),
-                  _buildQuadrant(
-                    context,
-                    roman: "II",
-                    title: "Không gấp mà quan trọng",
-                    subtitle: "Ghi lại công việc \"Lên kế hoạch\"",
-                    color: Colors.orange,
-                  ),
+                  _buildQuadrant(context, "II", "Không gấp mà quan trọng", "Ghi lại nhiệm vụ \"Dự định làm\"", Colors.orange),
                 ],
               ),
             ),
-            
             const SizedBox(height: 12),
-            
-            // HÀNG DƯỚI
             Expanded(
               child: Row(
                 children: [
-                  _buildQuadrant(
-                    context,
-                    roman: "III",
-                    title: "Khẩn cấp nhưng không quan trọng",
-                    subtitle: "Ghi lại công việc \"Ủy quyền\"",
-                    color: Colors.blueAccent,
-                  ),
+                  _buildQuadrant(context, "III", "Khẩn cấp nhưng không quan trọng", "Ghi lại công việc \"Giao cho người khác làm\"", Colors.blueAccent),
                   const SizedBox(width: 12),
-                  _buildQuadrant(
-                    context,
-                    roman: "IV",
-                    title: "Không cấp bách và không quan trọng",
-                    subtitle: "Ghi lại công việc \"Xóa bỏ / Giải trí\"",
-                    color: Colors.green,
-                  ),
+                  _buildQuadrant(context, "IV", "Không cấp bách và không quan trọng", "Ghi lại các nhiệm vụ \"Làm sau\"", Colors.green),
                 ],
               ),
             ),
@@ -103,22 +110,15 @@ class EisenhowerPage extends StatelessWidget {
     );
   }
 
-  // Widget xây dựng từng ô
-  Widget _buildQuadrant(BuildContext context, {
-    required String roman,
-    required String title,
-    required String subtitle, // Thêm dòng mô tả để truyền sang trang sau
-    required Color color,
-  }) {
+  Widget _buildQuadrant(BuildContext context, String roman, String title, String subtitle, Color color) {
     return Expanded(
-      // Bọc GestureDetector để bắt sự kiện bấm
       child: GestureDetector(
         onTap: () {
-          // CHUYỂN SANG TRANG CHI TIẾT
           Navigator.push(
             context,
             MaterialPageRoute(
               builder: (context) => EisenhowerDetailPage(
+                roman: roman,
                 title: title,
                 subtitle: subtitle,
                 themeColor: color,
@@ -129,68 +129,134 @@ class EisenhowerPage extends StatelessWidget {
         child: Container(
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(12),
             boxShadow: [
-              BoxShadow(
-                color: Colors.grey.withOpacity(0.1),
-                spreadRadius: 2,
-                blurRadius: 5,
-                offset: const Offset(0, 3),
-              ),
+              BoxShadow(color: Colors.grey.withOpacity(0.1), spreadRadius: 2, blurRadius: 5, offset: const Offset(0, 3)),
             ],
           ),
           padding: const EdgeInsets.all(12),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Header
               Row(
                 children: [
                   Container(
-                    width: 24,
-                    height: 24,
-                    decoration: BoxDecoration(
-                      color: color,
-                      shape: BoxShape.circle,
-                    ),
+                    width: 24, height: 24,
+                    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
                     alignment: Alignment.center,
-                    child: Text(
-                      roman,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
-                      ),
-                    ),
+                    child: Text(roman, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       title,
-                      style: TextStyle(
-                        color: color,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
-                      ),
+                      style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 13),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ],
               ),
-              
-              const Divider(height: 20, thickness: 0.5),
+              const Divider(height: 16, thickness: 0.5),
 
-              // Nội dung hiển thị ở ngoài (Preview)
+              // LIST PREVIEW
               Expanded(
-                child: Center(
-                  child: Text(
-                    "Không có Nhiệm vụ",
-                    style: TextStyle(
-                      color: Colors.grey[400],
-                      fontSize: 14,
-                    ),
-                  ),
+                child: StreamBuilder<List<TaskModel>>(
+                  stream: TaskService.instance.getTasksByQuadrant(roman),
+                  builder: (context, snapshot) {
+                    if (!snapshot.hasData) return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+                    var tasks = snapshot.data!;
+
+                    // LOGIC ẨN/HIỆN
+                    if (_hideCompleted) {
+                      tasks = tasks.where((t) => !t.isCompleted).toList();
+                    }
+
+                    if (tasks.isEmpty) {
+                      return Center(
+                        child: Text(
+                          "Không có Nhiệm vụ",
+                          style: TextStyle(color: Colors.grey[400], fontSize: 13),
+                          textAlign: TextAlign.center,
+                        ),
+                      );
+                    }
+
+                    return ListView.builder(
+                      itemCount: tasks.length,
+                      itemBuilder: (context, index) {
+                        final task = tasks[index];
+                        
+                        // [ĐÃ SỬA] Format: "16 tháng 12" (Ngày trước tháng sau)
+                        String? dateString;
+                        if (task.dueDate != null) {
+                          dateString = "${task.dueDate!.day} tháng ${task.dueDate!.month}";
+                          if (task.hasTime) {
+                            dateString += ", ${DateFormat('HH:mm').format(task.dueDate!)}";
+                          }
+                        }
+
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 12.0),
+                          child: InkWell(
+                            onTap: () {
+                              TaskService.instance.toggleComplete(task);
+                            },
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // Checkbox
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2.0),
+                                  child: Icon(
+                                    task.isCompleted ? Icons.check_box : Icons.check_box_outline_blank,
+                                    size: 18,
+                                    color: task.isCompleted ? Colors.grey : color,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                
+                                // Nội dung + Ngày giờ
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        task.title,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w400,
+                                          color: task.isCompleted ? Colors.grey : Colors.black87,
+                                          decoration: task.isCompleted ? TextDecoration.lineThrough : null,
+                                          decorationColor: Colors.grey,
+                                        ),
+                                      ),
+                                      // Hiển thị thời gian
+                                      if (dateString != null && !task.isCompleted)
+                                        Padding(
+                                          padding: const EdgeInsets.only(top: 2.0),
+                                          child: Text(
+                                            dateString,
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              color: Color(0xFF5C6BC0),
+                                              fontWeight: FontWeight.w500
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  },
                 ),
               ),
             ],
