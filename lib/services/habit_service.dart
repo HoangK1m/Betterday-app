@@ -172,4 +172,63 @@ class HabitService {
       await templates.add(data);
     }
   }
+  Future<void> addHabitTemplate({
+    required String title,
+    required String subtitle,
+    required String category,
+    required String iconCode,
+    required int colorValue,
+  }) async {
+    await _firestore.collection('habit_templates').add({
+      'title': title,
+      'subtitle': subtitle,
+      'category': category,
+      'iconCode': iconCode,
+      'colorValue': colorValue,
+    });
+  }
+
+  // 8. CẬP NHẬT TEMPLATE
+  Future<void> updateHabitTemplate({
+    required String docId,
+    required String title,
+    required String subtitle,
+    required String category,
+    required String iconCode,
+    required int colorValue,
+  }) async {
+    await _firestore.collection('habit_templates').doc(docId).update({
+      'title': title,
+      'subtitle': subtitle,
+      'category': category,
+      'iconCode': iconCode,
+      'colorValue': colorValue,
+    });
+  }
+
+  // 9. XÓA TEMPLATE
+  Future<void> deleteHabitTemplate(String docId) async {
+    await _firestore.collection('habit_templates').doc(docId).delete();
+  }
+  Stream<DocumentSnapshot> getCategories() {
+    return _firestore.collection('app_configs').doc('categories').snapshots();
+  }
+
+  // 11. KHỞI TẠO DANH MỤC MẶC ĐỊNH (Chạy 1 lần nếu chưa có)
+  Future<void> seedCategories() async {
+    final docRef = _firestore.collection('app_configs').doc('categories');
+    final doc = await docRef.get();
+    if (!doc.exists) {
+      await docRef.set({
+        'list': ['Được đề xuất', 'Cuộc sống', 'Sức khỏe', 'Thể thao', 'Học tập']
+      });
+    }
+  }
+
+  // 12. CẬP NHẬT DANH SÁCH DANH MỤC
+  Future<void> updateCategories(List<String> newCategories) async {
+    await _firestore.collection('app_configs').doc('categories').update({
+      'list': newCategories
+    });
+  }
 }
