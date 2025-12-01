@@ -5,7 +5,7 @@ import '../../models/habit_model.dart';
 import '../../services/habit_service.dart';
 
 class HabitPage extends StatefulWidget {
-  const HabitPage({Key? key}) : super(key: key);
+  const HabitPage({super.key});
 
   @override
   State<HabitPage> createState() => _HabitPageState();
@@ -63,7 +63,9 @@ class _HabitPageState extends State<HabitPage> {
                 if (habits.isEmpty) return _buildEmptyState();
 
                 Map<String, List<Habit>> groupedHabits = {};
-                for (var group in _groupOrder) groupedHabits[group] = [];
+                for (var group in _groupOrder) {
+                  groupedHabits[group] = [];
+                }
                 for (var habit in habits) {
                   if (groupedHabits.containsKey(habit.group)) {
                     groupedHabits[habit.group]!.add(habit);
@@ -77,7 +79,11 @@ class _HabitPageState extends State<HabitPage> {
                   children: _groupOrder.map((groupName) {
                     final groupList = groupedHabits[groupName]!;
                     if (groupList.isEmpty) return const SizedBox.shrink();
-                    return HabitGroupSection(groupName: groupName, habits: groupList);
+                    return HabitGroupSection(
+                      groupName: groupName, 
+                      habits: groupList,
+                      selectedDate: _selectedDate, 
+                    );
                   }).toList(),
                 );
               },
@@ -95,7 +101,7 @@ class _HabitPageState extends State<HabitPage> {
         children: [
           Icon(Icons.alarm, size: 100, color: Colors.blue.shade200),
           const SizedBox(height: 20),
-          Text("Hãy cùng nhau phát triển mỗi ngày", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),),
+          const Text("Hãy cùng nhau phát triển mỗi ngày", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),),
           const SizedBox(height: 8),
           const Text("Mọi việc nhỏ đều quan trọng", style: TextStyle(color: Colors.grey)),
         ],
@@ -108,10 +114,8 @@ class _HabitPageState extends State<HabitPage> {
 
     return Container(
       height: 80,
-      // [FIX CĂN CHỈNH] Thêm padding 16.0 hai bên để bằng với list bên dưới
       padding: const EdgeInsets.symmetric(horizontal: 16.0), 
       child: Row(
-        // [FIX CĂN CHỈNH] Dùng spaceBetween để đẩy 2 đầu ra sát lề (đã trừ padding)
         mainAxisAlignment: MainAxisAlignment.spaceBetween, 
         children: List.generate(7, (index) {
           final dayName = _weekDays[index];
@@ -121,7 +125,7 @@ class _HabitPageState extends State<HabitPage> {
           return GestureDetector(
             onTap: () => setState(() => _selectedDate = date),
             child: Container(
-              width: 40, // Giảm width container xuống bằng width vòng tròn để căn chuẩn hơn
+              width: 40,
               color: Colors.transparent,
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -150,7 +154,15 @@ class _HabitPageState extends State<HabitPage> {
 class HabitGroupSection extends StatefulWidget {
   final String groupName;
   final List<Habit> habits;
-  const HabitGroupSection({super.key, required this.groupName, required this.habits});
+  // [SỬA LỖI] Thêm khai báo biến selectedDate
+  final DateTime selectedDate;
+
+  const HabitGroupSection({
+    super.key, 
+    required this.groupName, 
+    required this.habits,
+    required this.selectedDate, // Yêu cầu truyền vào
+  });
 
   @override
   State<HabitGroupSection> createState() => _HabitGroupSectionState();
@@ -159,7 +171,6 @@ class HabitGroupSection extends StatefulWidget {
 class _HabitGroupSectionState extends State<HabitGroupSection> {
   bool _isExpanded = true;
 
-  // [TÍNH NĂNG MỚI] Hàm hiện dialog xóa
   void _showDeleteDialog(Habit habit) {
     showDialog(
       context: context,
@@ -190,12 +201,11 @@ class _HabitGroupSectionState extends State<HabitGroupSection> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      // [FIX CĂN CHỈNH] Chỉnh margin horizontal thành 16.0 để đồng bộ với Lịch
       margin: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 5.0),
       padding: const EdgeInsets.all(16.0),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(10.0), // Bo góc mềm mại hơn
+        borderRadius: BorderRadius.circular(10.0),
         boxShadow: [
           BoxShadow(color: Colors.grey.withOpacity(0.1), spreadRadius: 2, blurRadius: 10, offset: const Offset(0, 5)),
         ],
@@ -234,12 +244,16 @@ class _HabitGroupSectionState extends State<HabitGroupSection> {
   }
 
   Widget _buildHabitItem(Habit habit) {
-    bool isCompleted = habit.isCompletedToday;
+    // [SỬA LỖI] Sử dụng widget.selectedDate đã được khai báo
+    bool isCompleted = habit.isCompletedOnDate(widget.selectedDate);
+    
+    bool showDetail = habit.targetDetails.isNotEmpty && habit.targetDetails != "Đạt được tất cả";
+
     return GestureDetector(
-      onTap: () async => await HabitService.instance.toggleCheckIn(habit),
-      // [TÍNH NĂNG MỚI] Ấn giữ để xóa
+      // [SỬA LỖI] Truyền widget.selectedDate vào hàm toggle
+      onTap: () async => await HabitService.instance.toggleCheckIn(habit, widget.selectedDate),
       onLongPress: () => _showDeleteDialog(habit),
-      child: Container( // Bọc Container trong suốt để tăng diện tích bấm
+      child: Container( 
         color: Colors.transparent,
         child: Row(
           children: [
@@ -263,13 +277,21 @@ class _HabitGroupSectionState extends State<HabitGroupSection> {
                     habit.title, 
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, decoration: isCompleted ? TextDecoration.lineThrough : null, color: isCompleted ? Colors.grey : Colors.black87)
                   ),
+                  if (showDetail)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4.0),
+                      child: Text(
+                        habit.targetDetails, 
+                        style: TextStyle(fontSize: 12, color: Colors.grey[600], fontStyle: FontStyle.italic),
+                      ),
+                    )
                 ],
               ),
             ),
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text('${habit.completedDays}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                Text('${habit.totalCompleted}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                 const Text('Tổng ngày', style: TextStyle(color: Colors.grey, fontSize: 10)),
               ],
             ),

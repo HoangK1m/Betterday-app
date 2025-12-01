@@ -118,11 +118,12 @@ class _TodayPageState extends State<TodayPage> {
   }
 
   Widget _buildHabitItem(Habit habit) {
-    bool isCompleted = habit.isCompletedToday;
+    DateTime today = DateTime.now();
+    bool isCompleted = habit.isCompletedOnDate(today);
 
     return GestureDetector(
       onTap: () async {
-        await HabitService.instance.toggleCheckIn(habit);
+        await HabitService.instance.toggleCheckIn(habit, today);
       },
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 12.0),

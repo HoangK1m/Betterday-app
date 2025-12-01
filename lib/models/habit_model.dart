@@ -9,13 +9,17 @@ class Habit {
   final String iconCode;
   final bool isSystemIcon;
   final int colorValue;
-  final int completedDays;
-  final DateTime? lastCheckInDate;
+  
+  // [THAY ĐỔI] Lưu danh sách các ngày đã hoàn thành
+  final List<DateTime> completedDates; 
+  
   final DateTime createdAt;
-  
-  // --- THÊM TRƯỜNG NÀY ---
-  final String group; // Ví dụ: 'Sáng', 'Trưa', 'Chiều', 'Tối', 'Khác'
-  
+  final String group;
+  final DateTime startDate;
+  final int targetDays;      
+  final List<int> frequency; 
+  final String targetDetails; 
+
   final bool isImportant; 
   final bool isUrgent;
 
@@ -27,23 +31,32 @@ class Habit {
     this.iconCode = '😊',
     this.isSystemIcon = false,
     this.colorValue = 4280391411,
-    this.completedDays = 0,
-    this.lastCheckInDate,
+    
+    // Khởi tạo list rỗng
+    this.completedDates = const [], 
+    
     required this.createdAt,
-    this.group = 'Khác', // Mặc định là Khác
+    this.group = 'Khác',
+    required this.startDate,
+    this.targetDays = 0,
+    this.frequency = const [1, 2, 3, 4, 5, 6, 7],
+    this.targetDetails = '', 
     this.isImportant = false,
     this.isUrgent = false,
   });
 
   Color get color => Color(colorValue);
 
-  bool get isCompletedToday {
-    if (lastCheckInDate == null) return false;
-    final now = DateTime.now();
-    return lastCheckInDate!.year == now.year &&
-           lastCheckInDate!.month == now.month &&
-           lastCheckInDate!.day == now.day;
+  // Helper: Kiểm tra ngày check-in (so sánh ngày/tháng/năm)
+  bool isCompletedOnDate(DateTime date) {
+    if (completedDates.isEmpty) return false;
+    return completedDates.any((d) => 
+      d.year == date.year && d.month == date.month && d.day == date.day
+    );
   }
+
+  // Helper: Tổng số lần hoàn thành
+  int get totalCompleted => completedDates.length;
 
   factory Habit.fromMap(Map<String, dynamic> data, String documentId) {
     return Habit(
@@ -54,15 +67,20 @@ class Habit {
       iconCode: data['iconCode'] ?? '😊',
       isSystemIcon: data['isSystemIcon'] ?? false,
       colorValue: data['colorValue'] ?? 4280391411,
-      completedDays: data['completedDays'] ?? 0,
-      lastCheckInDate: data['lastCheckInDate'] != null 
-          ? (data['lastCheckInDate'] as Timestamp).toDate() 
-          : null,
+      
+      // Map dữ liệu từ Firebase
+      completedDates: (data['completedDates'] as List<dynamic>?)
+          ?.map((e) => (e as Timestamp).toDate())
+          .toList() ?? [],
+          
       createdAt: (data['createdAt'] as Timestamp).toDate(),
-      
-      // --- LẤY DỮ LIỆU GROUP ---
       group: data['group'] ?? 'Khác',
-      
+      startDate: data['startDate'] != null 
+          ? (data['startDate'] as Timestamp).toDate() 
+          : DateTime.now(),
+      targetDays: data['targetDays'] ?? 0,
+      frequency: List<int>.from(data['frequency'] ?? [1, 2, 3, 4, 5, 6, 7]),
+      targetDetails: data['targetDetails'] ?? '',
       isImportant: data['isImportant'] ?? false,
       isUrgent: data['isUrgent'] ?? false,
     );
@@ -76,15 +94,16 @@ class Habit {
       'iconCode': iconCode,
       'isSystemIcon': isSystemIcon,
       'colorValue': colorValue,
-      'completedDays': completedDays,
-      'lastCheckInDate': lastCheckInDate != null 
-          ? Timestamp.fromDate(lastCheckInDate!) 
-          : null,
+      
+      // Lưu mảng ngày tháng
+      'completedDates': completedDates.map((e) => Timestamp.fromDate(e)).toList(),
+      
       'createdAt': Timestamp.fromDate(createdAt),
-      
-      // --- LƯU DỮ LIỆU GROUP ---
       'group': group,
-      
+      'startDate': Timestamp.fromDate(startDate),
+      'targetDays': targetDays,
+      'frequency': frequency,
+      'targetDetails': targetDetails,
       'isImportant': isImportant,
       'isUrgent': isUrgent,
     };
