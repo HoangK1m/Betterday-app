@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart'; 
+import 'package:cloud_firestore/cloud_firestore.dart'; 
 import '../../services/auth_service.dart'; 
 import 'login_page.dart'; 
 import 'profile_page.dart';
+import '../admin/manage_users_page.dart'; 
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -26,17 +28,56 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   Widget build(BuildContext context) {
+    // STREAM 1: LẮNG NGHE TRẠNG THÁI ĐĂNG NHẬP (AUTH)
     return StreamBuilder<User?>(
       stream: FirebaseAuth.instance.authStateChanges(),
       builder: (context, snapshot) {
         bool isLoggedIn = snapshot.hasData;
         User? user = snapshot.data;
 
-        // --- LOGIC XỬ LÝ THÔNG TIN HIỂN THỊ (QUAN TRỌNG) ---
-        
-        // 1. Lấy Email chuẩn nhất
+        // Nếu chưa đăng nhập, hiển thị giao diện cơ bản
+        if (!isLoggedIn || user == null) {
+           return _buildSettingsLayout(
+             context, 
+             user: null, 
+             isAdmin: false, 
+             isLoggedIn: false
+           );
+        }
+
+        // STREAM 2: NẾU ĐÃ ĐĂNG NHẬP -> LẮNG NGHE VAI TRÒ TỪ FIRESTORE
+        return StreamBuilder<DocumentSnapshot>(
+          stream: FirebaseFirestore.instance.collection('users').doc(user.uid).snapshots(),
+          builder: (context, firestoreSnapshot) {
+            
+            // Mặc định không phải admin
+            bool isAdmin = false;
+
+            // Kiểm tra dữ liệu Firestore
+            if (firestoreSnapshot.hasData && firestoreSnapshot.data != null && firestoreSnapshot.data!.exists) {
+              final data = firestoreSnapshot.data!.data() as Map<String, dynamic>?;
+              if (data != null && data['role'] == 'admin') {
+                isAdmin = true;
+              }
+            }
+
+            // Gọi hàm dựng giao diện với thông tin Admin đã lấy được
+            return _buildSettingsLayout(
+              context, 
+              user: user, 
+              isAdmin: isAdmin, 
+              isLoggedIn: true
+            );
+          },
+        );
+      }
+    );
+  }
+
+  // Tách hàm build giao diện ra để code gọn hơn
+  Widget _buildSettingsLayout(BuildContext context, {User? user, required bool isAdmin, required bool isLoggedIn}) {
+        // --- LOGIC XỬ LÝ THÔNG TIN HIỂN THỊ ---
         String email = user?.email ?? "";
-        // Nếu email chính rỗng (Google hay bị), tìm trong providerData
         if (isLoggedIn && email.isEmpty) {
           for (var profile in user!.providerData) {
             if (profile.email != null && profile.email!.isNotEmpty) {
@@ -46,18 +87,13 @@ class _SettingsPageState extends State<SettingsPage> {
           }
         }
 
-        // 2. Kiểm tra Google Login
         bool isGoogle = user?.providerData.any((info) => info.providerId == 'google.com') ?? false;
-
-        // 3. Logic xác thực: Google -> Luôn True. Email -> Lấy emailVerified
         bool isVerified = isGoogle ? true : (user?.emailVerified ?? false);
 
-        // 4. Lấy tên hiển thị
         String displayName = user?.displayName ?? "Người dùng";
         if (displayName == "Người dùng" && email.isNotEmpty) {
             displayName = email.split('@')[0]; 
         }
-        // -----------------------------------------------------
 
         return Scaffold(
           appBar: AppBar(
@@ -74,7 +110,7 @@ class _SettingsPageState extends State<SettingsPage> {
               children: [
                 const SizedBox(height: 10),
                 
-                // 1. HEADER
+                // 1. HEADER PROFILE
                 GestureDetector(
                   onTap: () async {
                     if (isLoggedIn) {
@@ -109,16 +145,13 @@ class _SettingsPageState extends State<SettingsPage> {
                                   : (isLoggedIn ? null : const Icon(Icons.person, size: 40, color: Colors.grey)),
                             ),
 
-                            // Dấu chấm than đỏ
                             if (isLoggedIn && !isVerified)
                               Positioned(
-                                right: 0,
-                                bottom: 0,
+                                right: 0, bottom: 0,
                                 child: Container(
                                   padding: const EdgeInsets.all(2),
                                   decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    shape: BoxShape.circle,
+                                    color: Colors.white, shape: BoxShape.circle,
                                     border: Border.all(color: Colors.white, width: 2),
                                   ),
                                   child: const Icon(Icons.error, size: 18, color: Colors.red),
@@ -135,14 +168,36 @@ class _SettingsPageState extends State<SettingsPage> {
                           ? Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  displayName,
-                                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                                // TÊN + HUY HIỆU ADMIN
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        displayName,
+                                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    // [NEW] HIỂN THỊ ICON ADMIN NẾU LÀ ADMIN
+                                    if (isAdmin) ...[
+                                      const SizedBox(width: 6),
+                                      const Icon(Icons.verified, color: Colors.blue, size: 20), // Icon tích xanh
+                                      const SizedBox(width: 4),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: Colors.blue.shade50,
+                                          borderRadius: BorderRadius.circular(4),
+                                          border: Border.all(color: Colors.blue.shade200)
+                                        ),
+                                        child: const Text("Admin", style: TextStyle(fontSize: 10, color: Colors.blue, fontWeight: FontWeight.bold)),
+                                      )
+                                    ]
+                                  ],
                                 ),
                                 const SizedBox(height: 5),
                                 Row(
                                   children: [
-                                    // HIỂN THỊ BIẾN email ĐÃ XỬ LÝ
                                     Flexible(
                                       child: Text(
                                         email, 
@@ -173,8 +228,34 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                 ),
                 
-                // ... (Phần Menu và Nút Đăng xuất giữ nguyên như cũ)
                 const SizedBox(height: 10),
+
+                // [NEW] MENU DÀNH RIÊNG CHO ADMIN
+                if (isAdmin)
+                  Column(
+                    children: [
+                      Container(
+                        color: Colors.white,
+                        child: Column(
+                          children: [
+                            _buildMenuItem(
+                              Icons.admin_panel_settings, 
+                              "Quản lý tài khoản (Admin)", 
+                              Colors.redAccent,
+                              onTap: () {
+                                Navigator.push(
+                                  context, 
+                                  MaterialPageRoute(builder: (context) => const ManageUsersPage())
+                                );
+                              }
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                  ),
+
                 // 2. MENU Group 1...
                 Container(
                   color: Colors.white,
@@ -230,11 +311,10 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ),
         );
-      }
-    );
   }
 
-  Widget _buildMenuItem(IconData icon, String title, Color iconColor, {bool isSocial = false}) {
+  // Cập nhật hàm này để nhận sự kiện onTap
+  Widget _buildMenuItem(IconData icon, String title, Color iconColor, {bool isSocial = false, VoidCallback? onTap}) {
     return ListTile(
       leading: isSocial 
         ? Row(mainAxisSize: MainAxisSize.min, children: [
@@ -244,7 +324,7 @@ class _SettingsPageState extends State<SettingsPage> {
         : Icon(icon, color: iconColor),
       title: Text(title, style: const TextStyle(fontSize: 15)),
       trailing: const Icon(Icons.arrow_forward_ios, size: 14, color: Colors.grey),
-      onTap: () {},
+      onTap: onTap ?? () {},
     );
   }
   

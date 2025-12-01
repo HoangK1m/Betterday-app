@@ -77,11 +77,11 @@ class _TodayPageState extends State<TodayPage> {
           // TRƯỜNG HỢP 2: CÓ THÓI QUEN -> HIỆN KHUNG TRẮNG DANH SÁCH
           return SingleChildScrollView(
             child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
+              margin: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 5.0),
               padding: const EdgeInsets.all(16.0),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(20.0),
+                borderRadius: BorderRadius.circular(10.0),
                 boxShadow: [
                   BoxShadow(color: Colors.grey.withOpacity(0.1), spreadRadius: 2, blurRadius: 10, offset: const Offset(0, 5)),
                 ],
