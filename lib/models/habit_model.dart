@@ -19,7 +19,7 @@ class Habit {
   final int targetDays;      
   final List<int> frequency; 
   final String targetDetails; 
-
+  final int repeatInterval;
   final bool isImportant; 
   final bool isUrgent;
 
@@ -41,6 +41,7 @@ class Habit {
     this.targetDays = 0,
     this.frequency = const [1, 2, 3, 4, 5, 6, 7],
     this.targetDetails = '', 
+    this.repeatInterval = 1,
     this.isImportant = false,
     this.isUrgent = false,
   });
@@ -81,6 +82,7 @@ class Habit {
       targetDays: data['targetDays'] ?? 0,
       frequency: List<int>.from(data['frequency'] ?? [1, 2, 3, 4, 5, 6, 7]),
       targetDetails: data['targetDetails'] ?? '',
+      repeatInterval: data['repeatInterval'] ?? 1,
       isImportant: data['isImportant'] ?? false,
       isUrgent: data['isUrgent'] ?? false,
     );
@@ -104,6 +106,7 @@ class Habit {
       'targetDays': targetDays,
       'frequency': frequency,
       'targetDetails': targetDetails,
+      'repeatInterval': repeatInterval,
       'isImportant': isImportant,
       'isUrgent': isUrgent,
     };

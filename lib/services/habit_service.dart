@@ -36,33 +36,54 @@ class HabitService {
       return allHabits.where((habit) {
         // A. Ngày bắt đầu
         DateTime habitStartDate = DateTime(habit.startDate.year, habit.startDate.month, habit.startDate.day);
+        // 1. Nếu ngày chọn nhỏ hơn ngày bắt đầu -> Ẩn
         if (selectedDate.isBefore(habitStartDate)) return false;
 
-        // B. Kiểm tra Thứ (Frequency) - Điều kiện tiên quyết
-        if (!habit.frequency.contains(selectedDate.weekday)) return false;
+        // Tính khoảng cách ngày (Số ngày nguyên)
+        int daysDiff = selectedDate.difference(habitStartDate).inDays;
 
-        // C. Kiểm tra Mục tiêu (Target Days) - Logic đếm số lần
-        if (habit.targetDays > 0) {
-          // Nếu có giới hạn số ngày, ta phải tính xem ngày hiện tại (selectedDate)
-          // có nằm trong phạm vi cho phép không.
-          // Cách tính: Đếm số ngày hợp lệ từ StartDate đến SelectedDate.
-          // Nếu count > targetDays -> Đã vượt quá -> Ẩn
-          
-          int validDaysCount = 0;
-          DateTime tempDate = habitStartDate;
-          
-          // Vòng lặp kiểm tra từng ngày từ lúc bắt đầu đến ngày đang chọn
-          while (!tempDate.isAfter(selectedDate)) {
-            if (habit.frequency.contains(tempDate.weekday)) {
-              validDaysCount++;
-            }
-            tempDate = tempDate.add(const Duration(days: 1));
+
+        if (habit.repeatInterval > 1) {
+          // Kiểm tra xem ngày này có rơi vào nhịp lặp không
+          // Ví dụ: Mỗi 3 ngày -> Ngày 0, 3, 6... (Chia hết cho 3)
+          if (daysDiff % habit.repeatInterval != 0) return false;
+
+          // Kiểm tra mục tiêu (Target Days)
+          if (habit.targetDays > 0) {
+            // Tính xem đây là lần thực hiện thứ mấy
+            // Ví dụ: Ngày 0 là lần 1, Ngày 3 là lần 2...
+            // Công thức: (Khoảng cách / Interval) + 1
+            int occurrenceIndex = (daysDiff ~/ habit.repeatInterval) + 1;
+            
+            // Nếu vượt quá số lần mục tiêu -> Ẩn
+            if (occurrenceIndex > habit.targetDays) return false;
           }
+          
+          return true; // Hợp lệ
+        } // === TRƯỜNG HỢP B: LẶP THEO THỨ (Daily / Frequency) ===
+        else {
+          // Kiểm tra thứ trong tuần
+          if (!habit.frequency.contains(selectedDate.weekday)) return false;
 
-          if (validDaysCount > habit.targetDays) return false;
+          // Kiểm tra mục tiêu (Target Days)
+          // Với trường hợp này, ta buộc phải dùng vòng lặp để đếm vì có thể có ngày nghỉ
+          if (habit.targetDays > 0) {
+            int validDaysCount = 0;
+            DateTime tempDate = habitStartDate;
+            
+            // Chạy từ ngày bắt đầu đến ngày đang chọn để đếm số ngày hợp lệ
+            while (!tempDate.isAfter(selectedDate)) {
+              if (habit.frequency.contains(tempDate.weekday)) {
+                validDaysCount++;
+              }
+              tempDate = tempDate.add(const Duration(days: 1));
+            }
+            
+            if (validDaysCount > habit.targetDays) return false;
+          }
+          
+          return true;
         }
-
-        return true;
       }).toList();
     });
   }
@@ -78,6 +99,7 @@ class HabitService {
     required DateTime startDate,
     required int targetDays,
     required List<int> frequency,
+    required int repeatInterval,
     String targetDetails = '', 
     bool isImportant = false, 
     bool isUrgent = false,   
@@ -98,6 +120,7 @@ class HabitService {
       'targetDays': targetDays,
       'frequency': frequency,
       'targetDetails': targetDetails, 
+      'repeatInterval': repeatInterval,
       'isImportant': isImportant,
       'isUrgent': isUrgent,
     };

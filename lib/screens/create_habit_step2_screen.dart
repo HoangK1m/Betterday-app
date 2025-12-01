@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:intl/intl.dart';
 import '../../services/habit_service.dart';
 
@@ -23,14 +24,19 @@ class CreateHabitStep2Screen extends StatefulWidget {
 class _CreateHabitStep2ScreenState extends State<CreateHabitStep2Screen> {
   List<String> _groups = ["Sáng", "Trưa", "Chiều", "Tối", "Khác"];
   String _selectedGroup = "Khác";
+
+  bool _isDailyMode = true; 
   List<int> _selectedWeekdays = [1, 2, 3, 4, 5, 6, 7]; 
+  int _intervalValue = 2;
   
-  // [CẬP NHẬT] Thêm 1 và các lựa chọn khác
   int _targetDays = 0; 
   final List<int> _defaultTargetOptions = [0, 1, 7, 21, 30, 90, 365]; 
 
   DateTime _startDate = DateTime.now();
   final TextEditingController _targetDetailController = TextEditingController(text: "Đạt được tất cả");
+
+  // [MỚI] Biến lưu giờ nhắc nhở
+  TimeOfDay? _reminderTime;
 
   String _getDayName(int dayIndex) {
     switch (dayIndex) {
@@ -92,7 +98,6 @@ class _CreateHabitStep2ScreenState extends State<CreateHabitStep2Screen> {
     setState(() {});
   }
 
-  // [MỚI] Hộp thoại nhập số ngày tùy chỉnh
   void _showCustomDayInputDialog() {
     TextEditingController customDayController = TextEditingController();
     showDialog(
@@ -102,10 +107,7 @@ class _CreateHabitStep2ScreenState extends State<CreateHabitStep2Screen> {
         content: TextField(
           controller: customDayController,
           keyboardType: TextInputType.number,
-          decoration: const InputDecoration(
-            hintText: "Nhập số ngày (VD: 45)",
-            suffixText: "ngày",
-          ),
+          decoration: const InputDecoration(hintText: "Nhập số ngày (VD: 45)", suffixText: "ngày"),
           autofocus: true,
         ),
         actions: [
@@ -125,16 +127,25 @@ class _CreateHabitStep2ScreenState extends State<CreateHabitStep2Screen> {
     );
   }
 
+  // [MỚI] Hàm chọn giờ
+  Future<void> _pickTime() async {
+    final TimeOfDay? picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.now(),
+    );
+    if (picked != null) {
+      setState(() {
+        _reminderTime = picked;
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    // [LOGIC MỚI] Tạo danh sách hiển thị cho Dropdown
-    // 1. Lấy danh sách mặc định
     List<int> displayOptions = List.from(_defaultTargetOptions);
-    
-    // 2. Nếu giá trị hiện tại (_targetDays) là số lạ (do người dùng tự nhập), thêm nó vào list để hiển thị được
     if (!displayOptions.contains(_targetDays)) {
       displayOptions.add(_targetDays);
-      displayOptions.sort(); // Sắp xếp lại cho đẹp
+      displayOptions.sort();
     }
 
     return Scaffold(
@@ -153,7 +164,7 @@ class _CreateHabitStep2ScreenState extends State<CreateHabitStep2Screen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // --- KHUNG TẦN SỐ ---
+            // --- KHUNG TẦN SỐ (Giữ nguyên) ---
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
@@ -164,54 +175,72 @@ class _CreateHabitStep2ScreenState extends State<CreateHabitStep2Screen> {
                   const SizedBox(height: 15),
                   Row(
                     children: [
-                      Column(
-                        children: [
-                          const Text("HÀNG NGÀY", style: TextStyle(color: Colors.blue, fontWeight: FontWeight.bold)),
-                          Container(margin: const EdgeInsets.only(top: 4), width: 40, height: 3, color: Colors.blue)
-                        ],
-                      ),
+                      _buildFreqTab("HÀNG NGÀY", _isDailyMode, () => setState(() => _isDailyMode = true)),
                       const SizedBox(width: 20),
-                      const Text("HÀNG TUẦN", style: TextStyle(color: Colors.grey)),
-                      const SizedBox(width: 20),
-                      const Text("KHOẢNG TG", style: TextStyle(color: Colors.grey)),
+                      _buildFreqTab("KHOẢNG THỜI GIAN", !_isDailyMode, () => setState(() => _isDailyMode = false)),
                     ],
                   ),
                   const SizedBox(height: 20),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: List.generate(7, (index) {
-                      int dayVal = index + 1;
-                      bool isSelected = _selectedWeekdays.contains(dayVal);
-                      return GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            if (isSelected) {
-                              if (_selectedWeekdays.length > 1) _selectedWeekdays.remove(dayVal);
-                            } else {
-                              _selectedWeekdays.add(dayVal);
-                            }
-                          });
-                        },
-                        child: CircleAvatar(
-                          radius: 20,
-                          backgroundColor: isSelected ? Colors.blue : Colors.grey.shade100,
-                          child: Text(_getDayName(dayVal), style: TextStyle(color: isSelected ? Colors.white : Colors.black87, fontSize: 13, fontWeight: FontWeight.bold)),
-                        ),
-                      );
-                    }),
-                  ),
+                  _isDailyMode 
+                  ? Row( 
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: List.generate(7, (index) {
+                        int dayVal = index + 1;
+                        bool isSelected = _selectedWeekdays.contains(dayVal);
+                        return GestureDetector(
+                          onTap: () {
+                            setState(() {
+                              if (isSelected) {
+                                if (_selectedWeekdays.length > 1) _selectedWeekdays.remove(dayVal);
+                              } else {
+                                _selectedWeekdays.add(dayVal);
+                              }
+                            });
+                          },
+                          child: CircleAvatar(
+                            radius: 20,
+                            backgroundColor: isSelected ? Colors.blue : Colors.grey.shade100,
+                            child: Text(_getDayName(dayVal), style: TextStyle(color: isSelected ? Colors.white : Colors.black87, fontSize: 13, fontWeight: FontWeight.bold)),
+                          ),
+                        );
+                      }),
+                    )
+                  : SizedBox(
+                      height: 150,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Text("Mỗi", style: TextStyle(fontSize: 18)),
+                          const SizedBox(width: 10),
+                          SizedBox(
+                            width: 60,
+                            child: CupertinoPicker(
+                              itemExtent: 40,
+                              scrollController: FixedExtentScrollController(initialItem: _intervalValue - 2),
+                              onSelectedItemChanged: (index) {
+                                setState(() {
+                                  _intervalValue = index + 2; 
+                                });
+                              },
+                              children: List.generate(29, (index) => Center(child: Text("${index + 2}", style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)))),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          const Text("ngày", style: TextStyle(fontSize: 18)),
+                        ],
+                      ),
+                    ),
                 ],
               ),
             ),
 
             const SizedBox(height: 20),
 
-            // --- CÀI ĐẶT MỤC TIÊU & NGÀY ---
+            // --- CÀI ĐẶT MỤC TIÊU & NGÀY (Giữ nguyên) ---
             Container(
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
               child: Column(
                 children: [
-                  // Mục tiêu chi tiết
                   ListTile(
                     title: const Text("Mục tiêu chi tiết", style: TextStyle(fontSize: 16)),
                     trailing: Row(
@@ -220,9 +249,7 @@ class _CreateHabitStep2ScreenState extends State<CreateHabitStep2Screen> {
                         ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 150),
                           child: Text(
-                            (_targetDetailController.text.isEmpty || _targetDetailController.text == "Đạt được tất cả") 
-                                ? "Đạt được tất cả" 
-                                : _targetDetailController.text,
+                            (_targetDetailController.text.isEmpty || _targetDetailController.text == "Đạt được tất cả") ? "Đạt được tất cả" : _targetDetailController.text,
                             style: const TextStyle(color: Colors.blue, fontWeight: FontWeight.bold, fontSize: 16),
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -234,8 +261,6 @@ class _CreateHabitStep2ScreenState extends State<CreateHabitStep2Screen> {
                     onTap: _showCustomTargetDialog,
                   ),
                   const Divider(height: 1, indent: 16, endIndent: 16),
-                  
-                  // Ngày bắt đầu
                   ListTile(
                     title: const Text("Ngày bắt đầu", style: TextStyle(fontSize: 16)),
                     trailing: InkWell(
@@ -256,33 +281,22 @@ class _CreateHabitStep2ScreenState extends State<CreateHabitStep2Screen> {
                     ),
                   ),
                   const Divider(height: 1, indent: 16, endIndent: 16),
-                  
-                  // Số ngày thực hiện
                   ListTile(
                     title: const Text("Số ngày thực hiện", style: TextStyle(fontSize: 16)),
                     subtitle: const Text("Tổng số ngày cần làm", style: TextStyle(fontSize: 12, color: Colors.grey)),
                     trailing: DropdownButtonHideUnderline(
                       child: DropdownButton<int>(
                         value: _targetDays,
-                        // Tạo items: List có sẵn + Item hiện tại (nếu lạ) + Item "Tùy chỉnh"
                         items: [
                           ...displayOptions.map((e) {
                             String label = e == 0 ? "Mãi mãi" : "$e ngày";
-                            return DropdownMenuItem(value: e, child: Text(label, style: const TextStyle(color: Colors.blue, fontSize: 16)));
+                            return DropdownMenuItem(value: e, child: Text(label, style: const TextStyle(color: Colors.grey, fontSize: 16)));
                           }),
-                          // [MỚI] Item đặc biệt để mở dialog nhập
-                          const DropdownMenuItem(
-                            value: -1, 
-                            child: Text("Tùy chỉnh...", style: TextStyle(color: Colors.blue, fontWeight: FontWeight.bold, fontSize: 16))
-                          ),
+                          const DropdownMenuItem(value: -1, child: Text("Tùy chỉnh...", style: TextStyle(color: Colors.blue, fontWeight: FontWeight.bold, fontSize: 16))),
                         ],
                         onChanged: (val) {
-                          if (val == -1) {
-                            // Nếu chọn Tùy chỉnh -> Hiện dialog
-                            _showCustomDayInputDialog();
-                          } else {
-                            setState(() => _targetDays = val!);
-                          }
+                          if (val == -1) _showCustomDayInputDialog();
+                          else setState(() => _targetDays = val!);
                         },
                       ),
                     ),
@@ -329,6 +343,50 @@ class _CreateHabitStep2ScreenState extends State<CreateHabitStep2Screen> {
               ),
             ),
 
+            const SizedBox(height: 20),
+
+            // --- [MỚI] LỜI NHẮC (REMINDER) ---
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text("Lời nhắc", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 15),
+                  
+                  // Nếu chưa chọn giờ -> Hiện nút + Thêm
+                  if (_reminderTime == null)
+                    InkWell(
+                      onTap: _pickTime,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.add, color: Colors.blue),
+                          const SizedBox(width: 8),
+                          const Text("Thêm", style: TextStyle(color: Colors.blue, fontSize: 16, fontWeight: FontWeight.bold)),
+                        ],
+                      ),
+                    )
+                  // Nếu đã chọn -> Hiện Chip giờ
+                  else
+                    InputChip(
+                      label: Text(
+                        "${_reminderTime!.hour.toString().padLeft(2, '0')}:${_reminderTime!.minute.toString().padLeft(2, '0')}",
+                        style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.blue),
+                      ),
+                      backgroundColor: Colors.blue.shade50,
+                      deleteIcon: const Icon(Icons.close, size: 18, color: Colors.blue),
+                      onDeleted: () {
+                        setState(() => _reminderTime = null);
+                      },
+                      onPressed: _pickTime, // Bấm vào để sửa giờ
+                    ),
+                ],
+              ),
+            ),
+
             const SizedBox(height: 40),
 
             // NÚT LƯU
@@ -337,6 +395,9 @@ class _CreateHabitStep2ScreenState extends State<CreateHabitStep2Screen> {
               height: 55,
               child: ElevatedButton(
                 onPressed: () async {
+                  List<int> finalFrequency = _isDailyMode ? _selectedWeekdays : [];
+                  int finalInterval = _isDailyMode ? 1 : _intervalValue;
+                  
                   await HabitService.instance.addHabit(
                     title: widget.title,
                     description: widget.subtitle,
@@ -345,8 +406,11 @@ class _CreateHabitStep2ScreenState extends State<CreateHabitStep2Screen> {
                     group: _selectedGroup,
                     startDate: _startDate,
                     targetDays: _targetDays,
-                    frequency: _selectedWeekdays,
+                    frequency: finalFrequency,
+                    repeatInterval: finalInterval,
                     targetDetails: _targetDetailController.text,
+                    // Lưu ý: Hiện tại chưa lưu _reminderTime vào Firebase do Model chưa có
+                    // Bạn có thể mở rộng Model sau nếu cần tính năng thông báo
                   );
 
                   if (context.mounted) {
@@ -363,6 +427,22 @@ class _CreateHabitStep2ScreenState extends State<CreateHabitStep2Screen> {
             const SizedBox(height: 20),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildFreqTab(String text, bool isSelected, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        children: [
+          Text(text, style: TextStyle(
+            color: isSelected ? Colors.blue : Colors.grey, 
+            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal
+          )),
+          if (isSelected) 
+            Container(margin: const EdgeInsets.only(top: 4), width: 40, height: 3, color: Colors.blue)
+        ],
       ),
     );
   }
