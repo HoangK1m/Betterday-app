@@ -7,9 +7,9 @@ class TaskModel {
   String quadrant;
   int priority;
   DateTime? dueDate;
-  bool hasTime; // [MỚI] Có set giờ cụ thể không?
-  String reminder; // [MỚI] "Đúng giờ", "Trước 10p"...
-  String repeat;   // [MỚI] "Hàng ngày", "Hàng tuần"...
+  bool hasTime; // Có set giờ cụ thể không?
+  String reminder; // "Đúng giờ", "Trước 10p"...
+  String repeat;   // "Hàng ngày", "Hàng tuần"...
   bool isCompleted;
   DateTime createdAt;
 
@@ -27,6 +27,7 @@ class TaskModel {
     required this.createdAt,
   });
 
+  /// 👉 Dùng khi lấy dữ liệu từ Firestore qua `doc.data()`
   factory TaskModel.fromMap(Map<String, dynamic> data, String documentId) {
     return TaskModel(
       id: documentId,
@@ -43,6 +44,13 @@ class TaskModel {
     );
   }
 
+  /// 👉 Dùng khi lấy trực tiếp DocumentSnapshot từ Firestore
+  factory TaskModel.fromFirestore(DocumentSnapshot doc) {
+    final data = doc.data() as Map<String, dynamic>;
+    return TaskModel.fromMap(data, doc.id);
+  }
+
+  /// 👉 Dùng khi lưu ngược lại lên Firestore
   Map<String, dynamic> toMap() {
     return {
       'userId': userId,

@@ -8,21 +8,31 @@ class TaskService {
   TaskService._internal();
 
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  String get _currentUserId => FirebaseAuth.instance.currentUser?.uid ?? '';
 
-  // 1. LẤY DANH SÁCH
+  /// 👉 Lấy tất cả task, có thể lọc theo userId
+  Future<List<TaskModel>> getAllTasksOnce({String? userId}) async {
+    Query<Map<String, dynamic>> query = _firestore.collection('tasks');
+    if (userId != null && userId.isNotEmpty) {
+      query = query.where('userId', isEqualTo: userId);
+    }
+    final snapshot = await query.get();
+    return snapshot.docs.map((doc) => TaskModel.fromFirestore(doc)).toList();
+  }
+
+  /// 👉 Getter public để lấy uid hiện tại
+  String get currentUserId => FirebaseAuth.instance.currentUser?.uid ?? '';
+
+  // 1. LẤY DANH SÁCH THEO QUADRANT
   Stream<List<TaskModel>> getTasksByQuadrant(String quadrant) {
-    if (_currentUserId.isEmpty) return Stream.value([]);
+    if (currentUserId.isEmpty) return Stream.value([]);
     return _firestore
         .collection('tasks')
-        .where('userId', isEqualTo: _currentUserId)
+        .where('userId', isEqualTo: currentUserId)
         .where('quadrant', isEqualTo: quadrant)
         .orderBy('createdAt', descending: true)
         .snapshots()
         .map((snapshot) {
-      return snapshot.docs.map((doc) {
-        return TaskModel.fromMap(doc.data(), doc.id);
-      }).toList();
+      return snapshot.docs.map((doc) => TaskModel.fromFirestore(doc)).toList();
     });
   }
 
@@ -36,10 +46,10 @@ class TaskService {
     String reminder = 'Không',
     String repeat = 'Không',
   }) async {
-    if (_currentUserId.isEmpty) return;
+    if (currentUserId.isEmpty) return;
     try {
       await _firestore.collection('tasks').add({
-        'userId': _currentUserId,
+        'userId': currentUserId,
         'title': title,
         'quadrant': quadrant,
         'priority': priority,
@@ -80,30 +90,27 @@ class TaskService {
   }
 
   // 4. CHECK / UNCHECK
-  // Nếu có lặp lại -> Dời ngày đến hạn sang kỳ tiếp theo (Update chính nó)
-  // Nếu không lặp -> Đánh dấu hoàn thành bình thường
   Future<void> toggleComplete(TaskModel task) async {
-    if (!task.isCompleted && task.repeat != "Không có" && task.repeat != "Không" && task.dueDate != null) {
-      
+    if (!task.isCompleted &&
+        task.repeat != "Không có" &&
+        task.repeat != "Không" &&
+        task.dueDate != null) {
       DateTime nextDate = task.dueDate!;
-      
       if (task.repeat == "Hàng ngày") {
         nextDate = nextDate.add(const Duration(days: 1));
       } else if (task.repeat == "Hàng tuần") {
         nextDate = nextDate.add(const Duration(days: 7));
       } else if (task.repeat == "Hàng tháng") {
-        nextDate = DateTime(nextDate.year, nextDate.month + 1, nextDate.day, nextDate.hour, nextDate.minute);
+        nextDate = DateTime(nextDate.year, nextDate.month + 1, nextDate.day,
+            nextDate.hour, nextDate.minute);
       } else if (task.repeat == "Hàng năm") {
-        nextDate = DateTime(nextDate.year + 1, nextDate.month, nextDate.day, nextDate.hour, nextDate.minute);
+        nextDate = DateTime(nextDate.year + 1, nextDate.month, nextDate.day,
+            nextDate.hour, nextDate.minute);
       }
-
-      // Chỉ cập nhật ngày mới, task vẫn ở trạng thái chưa hoàn thành (để hiện tiếp cho ngày mai)
       await _firestore.collection('tasks').doc(task.id).update({
         'dueDate': Timestamp.fromDate(nextDate),
       });
-      
     } else {
-      // Task thường: Đổi trạng thái hoàn thành/chưa hoàn thành
       await _firestore.collection('tasks').doc(task.id).update({
         'isCompleted': !task.isCompleted,
       });
@@ -129,11 +136,10 @@ class TaskService {
     final batch = _firestore.batch();
     final snapshot = await _firestore
         .collection('tasks')
-        .where('userId', isEqualTo: _currentUserId)
+        .where('userId', isEqualTo: currentUserId)
         .where('quadrant', isEqualTo: quadrant)
         .where('isCompleted', isEqualTo: false)
         .get();
-
     for (var doc in snapshot.docs) {
       batch.update(doc.reference, {'isCompleted': true});
     }
@@ -145,10 +151,9 @@ class TaskService {
     final batch = _firestore.batch();
     final snapshot = await _firestore
         .collection('tasks')
-        .where('userId', isEqualTo: _currentUserId)
+        .where('userId', isEqualTo: currentUserId)
         .where('quadrant', isEqualTo: quadrant)
         .get();
-
     for (var doc in snapshot.docs) {
       batch.delete(doc.reference);
     }

@@ -3,6 +3,11 @@ import 'package:intl/intl.dart';
 import '../../models/task_model.dart';
 import '../../services/task_service.dart';
 import 'add_task_sheet.dart';
+import '../../services/user_service.dart';
+import '../../models/user_model.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import '../../statistics/statistics_page.dart';
+
 
 class EisenhowerDetailPage extends StatefulWidget {
   final String roman; 
@@ -211,95 +216,131 @@ class _EisenhowerDetailPageState extends State<EisenhowerDetailPage> {
     );
   }
 
-  PreferredSizeWidget _buildAppBar() {
-    return AppBar(
-      backgroundColor: Colors.white,
-      elevation: 0,
-      leading: IconButton(
-        icon: Icon(_isSelectionMode ? Icons.close : Icons.arrow_back, color: Colors.black),
+    PreferredSizeWidget _buildAppBar() {
+  return AppBar(
+    backgroundColor: Colors.white,
+    elevation: 0,
+    leading: IconButton(
+      icon: Icon(_isSelectionMode ? Icons.close : Icons.arrow_back, color: Colors.black),
+      onPressed: () {
+        if (_isSelectionMode) {
+          setState(() {
+            _isSelectionMode = false;
+            _selectedTaskIds.clear();
+          });
+        } else {
+          Navigator.pop(context);
+        }
+      },
+    ),
+    title: Text(
+      _isSelectionMode
+          ? "${_selectedTaskIds.length} đã được chọn"
+          : widget.title,
+      style: TextStyle(
+        color: Colors.black,
+        fontSize: _isSelectionMode ? 20 : 22,
+        fontWeight: FontWeight.bold,
+      ),
+    ),
+    actions: [
+      IconButton(
+        icon: const Icon(Icons.bar_chart, color: Colors.blue),
         onPressed: () {
-          if (_isSelectionMode) {
-            setState(() {
-              _isSelectionMode = false;
-              _selectedTaskIds.clear();
-            });
-          } else {
-            Navigator.pop(context);
-          }
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => const StatisticsPage()),
+          );
         },
       ),
-      title: Text(
-        _isSelectionMode 
-            ? "${_selectedTaskIds.length} đã được chọn" 
-            : widget.title, 
-        style: TextStyle(
-          color: Colors.black, 
-          fontSize: _isSelectionMode ? 20 : 22, 
-          fontWeight: FontWeight.bold
-        )
+      // 👉 Hiển thị điểm & cấp độ
+      FutureBuilder<UserModel?>(
+        future: UserService().getUser(FirebaseAuth.instance.currentUser!.uid),
+        builder: (context, snapshot) {
+          if (!snapshot.hasData) return const SizedBox();
+          final user = snapshot.data!;
+          return Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text("Điểm: ${user.points}", style: const TextStyle(fontSize: 14, color: Colors.black)),
+                Text("Cấp: ${user.level}", style: const TextStyle(fontSize: 14, color: Colors.blue)),
+                SizedBox(
+                  width: 60,
+                  child: LinearProgressIndicator(
+                    value: (user.points % 100) / 100,
+                    backgroundColor: Colors.grey.shade300,
+                    color: Colors.blue,
+                    minHeight: 4,
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
       ),
-      actions: [
-        if (!_isSelectionMode) ...[
-          // [ĐÃ SỬA] Đưa mọi thứ vào trong Menu 3 chấm
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert, color: Colors.black),
-            onSelected: (value) async {
-              if (value == 'hide') {
-                setState(() => _hideCompleted = !_hideCompleted);
-              } else if (value == 'select') {
-                _toggleSelectionMode();
-              } else if (value == 'select_all_mark') {
-                await TaskService.instance.markAllCompleted(widget.roman);
-              } else if (value == 'delete_all') {
-                _confirmDeleteAll();
-              }
-            },
-            itemBuilder: (context) => [
-              // 1. Nút Ẩn/Hiện task hoàn thành
-              PopupMenuItem(
-                value: 'hide',
-                child: Row(
-                  children: [
-                    Icon(_hideCompleted ? Icons.visibility_off : Icons.visibility, color: Colors.black54),
-                    const SizedBox(width: 10),
-                    Text(_hideCompleted ? "Hiện task đã xong" : "Ẩn task đã xong"),
-                  ],
-                ),
+
+      if (!_isSelectionMode)
+        PopupMenuButton<String>(
+          icon: const Icon(Icons.more_vert, color: Colors.black),
+          onSelected: (value) async {
+            if (value == 'hide') {
+              setState(() => _hideCompleted = !_hideCompleted);
+            } else if (value == 'select') {
+              _toggleSelectionMode();
+            } else if (value == 'select_all_mark') {
+              await TaskService.instance.markAllCompleted(widget.roman);
+            } else if (value == 'delete_all') {
+              _confirmDeleteAll();
+            }
+          },
+          itemBuilder: (context) => [
+            PopupMenuItem(
+              value: 'hide',
+              child: Row(
+                children: [
+                  Icon(_hideCompleted ? Icons.visibility_off : Icons.visibility, color: Colors.black54),
+                  const SizedBox(width: 10),
+                  Text(_hideCompleted ? "Hiện task đã xong" : "Ẩn task đã xong"),
+                ],
               ),
-              const PopupMenuDivider(),
-              // 2. Chế độ chọn
-              const PopupMenuItem(
-                value: 'select',
-                child: Row(children: [Icon(Icons.check_circle_outline, color: Colors.black54), SizedBox(width: 10), Text("Chọn nhiệm vụ")]),
+            ),
+            const PopupMenuDivider(),
+            const PopupMenuItem(
+              value: 'select',
+              child: Row(children: [
+                Icon(Icons.check_circle_outline, color: Colors.black54),
+                SizedBox(width: 10),
+                Text("Chọn nhiệm vụ")
+              ]),
+            ),
+            const PopupMenuItem(
+              value: 'select_all_mark',
+              child: Row(
+                children: [
+                  Icon(Icons.done_all, color: Colors.blue),
+                  SizedBox(width: 10),
+                  Text("Hoàn thành tất cả"),
+                ],
               ),
-              // 3. Hoàn thành tất cả
-              const PopupMenuItem(
-                value: 'select_all_mark',
-                child: Row(
-                  children: [
-                    Icon(Icons.done_all, color: Colors.blue),
-                    SizedBox(width: 10),
-                    Text("Hoàn thành tất cả"),
-                  ],
-                ),
+            ),
+            const PopupMenuItem(
+              value: 'delete_all',
+              child: Row(
+                children: [
+                  Icon(Icons.delete_sweep, color: Colors.red),
+                  SizedBox(width: 10),
+                  Text("Xóa tất cả task"),
+                ],
               ),
-              // 4. Xóa tất cả
-              const PopupMenuItem(
-                value: 'delete_all',
-                child: Row(
-                  children: [
-                    Icon(Icons.delete_sweep, color: Colors.red),
-                    SizedBox(width: 10),
-                    Text("Xóa tất cả task"),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ]
-      ],
-    );
-  }
+            ),
+          ],
+        ),
+    ],
+  );
+}
+
 
   Widget? _buildFAB() {
     if (_isSelectionMode) return null;
@@ -396,98 +437,130 @@ class _EisenhowerDetailPageState extends State<EisenhowerDetailPage> {
     );
   }
 
-  Widget _buildTaskItem(TaskModel task) {
-    Color priorityColor = _getPriorityColor(task.priority);
-    String dateStr = "";
-    if (task.dueDate != null) {
-      dateStr = "${task.dueDate!.day} tháng ${task.dueDate!.month}";
-      if (task.hasTime) {
-        dateStr += ", ${DateFormat('HH:mm').format(task.dueDate!)}";
-      }
+ Widget _buildTaskItem(TaskModel task) {
+  Color priorityColor = _getPriorityColor(task.priority);
+  String dateStr = "";
+  if (task.dueDate != null) {
+    dateStr = "${task.dueDate!.day} tháng ${task.dueDate!.month}";
+    if (task.hasTime) {
+      dateStr += ", ${DateFormat('HH:mm').format(task.dueDate!)}";
     }
+  }
 
-    bool isSelected = _selectedTaskIds.contains(task.id);
+  bool isSelected = _selectedTaskIds.contains(task.id);
 
-    return InkWell(
-      onTap: () {
-        if (_isSelectionMode) {
-          _toggleTaskSelection(task.id);
-        } else {
-          _showAddTaskSheet(task: task);
-        }
-      },
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (_isSelectionMode)
-              Padding(
-                padding: const EdgeInsets.only(right: 8.0, top: 2),
-                child: Icon(
-                  isSelected ? Icons.check_circle : Icons.radio_button_unchecked,
-                  color: isSelected ? Colors.orange : Colors.grey, 
-                  size: 24,
-                ),
-              )
-            else
-              SizedBox(
-                width: 24, height: 24,
-                child: Checkbox(
-                  value: task.isCompleted,
-                  activeColor: Colors.blue,
-                  side: BorderSide(color: priorityColor == Colors.transparent ? Colors.grey : priorityColor, width: 1.5),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                  onChanged: (val) => TaskService.instance.toggleComplete(task),
-                ),
+  return InkWell(
+    onTap: () {
+      if (_isSelectionMode) {
+        _toggleTaskSelection(task.id);
+      } else {
+        _showAddTaskSheet(task: task);
+      }
+    },
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Checkbox hoặc icon chọn
+          if (_isSelectionMode)
+            Padding(
+              padding: const EdgeInsets.only(right: 8.0, top: 2),
+              child: Icon(
+                isSelected ? Icons.check_circle : Icons.radio_button_unchecked,
+                color: isSelected ? Colors.orange : Colors.grey,
+                size: 24,
               ),
-            
-            const SizedBox(width: 12),
-            
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    task.title,
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w500,
-                      decoration: task.isCompleted ? TextDecoration.lineThrough : null,
-                      color: task.isCompleted ? Colors.grey : Colors.black87,
-                    ),
-                  ),
-                  if (dateStr.isNotEmpty || task.repeat != "Không")
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Row(
-                        children: [
-                          if (dateStr.isNotEmpty) ...[
-                            Text(dateStr, style: TextStyle(color: task.hasTime ? const Color(0xFF5C6BC0) : Colors.redAccent, fontSize: 13)),
-                          ],
-                          if (task.repeat != "Không") ...[
-                            const SizedBox(width: 8),
-                            const Icon(Icons.repeat, size: 12, color: Colors.grey),
-                          ]
-                        ],
-                      ),
-                    ),
-                ],
+            )
+          else
+            SizedBox(
+              width: 24,
+              height: 24,
+              child: Checkbox(
+                value: task.isCompleted,
+                activeColor: Colors.blue,
+                side: BorderSide(
+                  color: priorityColor == Colors.transparent ? Colors.grey : priorityColor,
+                  width: 1.5,
+                ),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                onChanged: (val) async {
+                  await TaskService.instance.toggleComplete(task);
+
+                  // Nếu nhiệm vụ vừa được hoàn thành → cộng điểm theo mức độ ưu tiên
+                  if (val == true) {
+                    final userId = FirebaseAuth.instance.currentUser?.uid;
+                    if (userId != null) {
+                      int points = 0;
+                      switch (task.priority) {
+                        case 3: points = 100; break; // Quan trọng nhất
+                        case 2: points = 50; break;  // Trung bình
+                        case 1: points = 20; break;  // Ít quan trọng
+                        default: points = 10;       // Mặc định
+                      }
+                      await UserService().updatePoints(userId, points);
+                    }
+                  }
+                  setState(() {}); // refresh lại UI
+                },
               ),
             ),
-            
-            if (!_isSelectionMode)
-              IconButton(
-                icon: const Icon(Icons.edit, size: 18, color: Colors.grey),
-                onPressed: () => _showAddTaskSheet(task: task),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-              ),
-          ],
-        ),
+
+          const SizedBox(width: 12),
+
+          // Nội dung nhiệm vụ
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  task.title,
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w500,
+                    decoration: task.isCompleted ? TextDecoration.lineThrough : null,
+                    color: task.isCompleted ? Colors.grey : Colors.black87,
+                  ),
+                ),
+                if (dateStr.isNotEmpty || task.repeat != "Không")
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Row(
+                      children: [
+                        if (dateStr.isNotEmpty)
+                          Text(
+                            dateStr,
+                            style: TextStyle(
+                              color: task.hasTime ? const Color(0xFF5C6BC0) : Colors.redAccent,
+                              fontSize: 13,
+                            ),
+                          ),
+                        if (task.repeat != "Không") ...[
+                          const SizedBox(width: 8),
+                          const Icon(Icons.repeat, size: 12, color: Colors.grey),
+                        ]
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+
+          // Nút edit
+          if (!_isSelectionMode)
+            IconButton(
+              icon: const Icon(Icons.edit, size: 18, color: Colors.grey),
+              onPressed: () => _showAddTaskSheet(task: task),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(),
+            ),
+        ],
       ),
-    );
-  }
+    ),
+  );
+}
+
+
 
   Widget _buildEmptyState() {
     return Center(
