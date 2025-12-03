@@ -290,7 +290,7 @@ class _CreateHabitStep2ScreenState extends State<CreateHabitStep2Screen> {
                         items: [
                           ...displayOptions.map((e) {
                             String label = e == 0 ? "Mãi mãi" : "$e ngày";
-                            return DropdownMenuItem(value: e, child: Text(label, style: const TextStyle(color: Colors.grey, fontSize: 16)));
+                            return DropdownMenuItem(value: e, child: Text(label, style: const TextStyle(color: Colors.blue, fontSize: 16)));
                           }),
                           const DropdownMenuItem(value: -1, child: Text("Tùy chỉnh...", style: TextStyle(color: Colors.blue, fontWeight: FontWeight.bold, fontSize: 16))),
                         ],

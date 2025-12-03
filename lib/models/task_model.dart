@@ -7,11 +7,12 @@ class TaskModel {
   String quadrant;
   int priority;
   DateTime? dueDate;
-  bool hasTime; // Có set giờ cụ thể không?
-  String reminder; // "Đúng giờ", "Trước 10p"...
-  String repeat;   // "Hàng ngày", "Hàng tuần"...
+  bool hasTime;
+  String reminder;
+  String repeat;
   bool isCompleted;
   DateTime createdAt;
+  DateTime? completedAt; 
 
   TaskModel({
     required this.id,
@@ -25,9 +26,16 @@ class TaskModel {
     this.repeat = 'Không',
     this.isCompleted = false,
     required this.createdAt,
+    this.completedAt, 
   });
 
-  /// 👉 Dùng khi lấy dữ liệu từ Firestore qua `doc.data()`
+  static DateTime? _parseDate(dynamic value) {
+    if (value == null) return null;
+    if (value is Timestamp) return value.toDate();
+    if (value is String) return DateTime.tryParse(value);
+    return null;
+  }
+
   factory TaskModel.fromMap(Map<String, dynamic> data, String documentId) {
     return TaskModel(
       id: documentId,
@@ -35,22 +43,16 @@ class TaskModel {
       title: data['title'] ?? '',
       quadrant: data['quadrant'] ?? 'IV',
       priority: data['priority'] ?? 0,
-      dueDate: data['dueDate'] != null ? (data['dueDate'] as Timestamp).toDate() : null,
+      dueDate: _parseDate(data['dueDate']),
       hasTime: data['hasTime'] ?? false,
       reminder: data['reminder'] ?? 'Không',
       repeat: data['repeat'] ?? 'Không',
       isCompleted: data['isCompleted'] ?? false,
-      createdAt: (data['createdAt'] as Timestamp).toDate(),
+      createdAt: _parseDate(data['createdAt']) ?? DateTime.now(),
+      completedAt: _parseDate(data['completedAt']),
     );
   }
 
-  /// 👉 Dùng khi lấy trực tiếp DocumentSnapshot từ Firestore
-  factory TaskModel.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>;
-    return TaskModel.fromMap(data, doc.id);
-  }
-
-  /// 👉 Dùng khi lưu ngược lại lên Firestore
   Map<String, dynamic> toMap() {
     return {
       'userId': userId,
@@ -63,6 +65,7 @@ class TaskModel {
       'repeat': repeat,
       'isCompleted': isCompleted,
       'createdAt': Timestamp.fromDate(createdAt),
+      'completedAt': completedAt != null ? Timestamp.fromDate(completedAt!) : null,
     };
   }
 }

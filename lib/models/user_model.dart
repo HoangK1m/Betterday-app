@@ -18,19 +18,17 @@ class UserModel {
   })  : unlockedThemes = unlockedThemes ?? [],
         unlockedIcons = unlockedIcons ?? [];
 
-  /// Cộng điểm khi hoàn thành nhiệm vụ
   void addPoints(int value) {
     points += value;
     _updateLevel();
   }
 
-  /// Tính cấp độ dựa trên điểm
   void _updateLevel() {
+    // 100 điểm = 1 cấp
     level = (points ~/ 100) + 1;
     _checkUnlocks();
   }
 
-  /// Mở khóa giao diện/icon theo cấp độ
   void _checkUnlocks() {
     if (level >= 5 && !unlockedThemes.contains('DarkGalaxy')) {
       unlockedThemes.add('DarkGalaxy');
@@ -40,7 +38,6 @@ class UserModel {
     }
   }
 
-  /// Chuyển thành Map để lưu Firebase hoặc local
   Map<String, dynamic> toMap() {
     return {
       'id': id,
@@ -53,12 +50,12 @@ class UserModel {
     };
   }
 
-  /// Tạo từ Map (Firebase hoặc local)
+  // [FIX] Thêm '??' để không bao giờ bị lỗi Null Crash
   factory UserModel.fromMap(Map<String, dynamic> map) {
     return UserModel(
-      id: map['id'],
-      name: map['name'],
-      email: map['email'],
+      id: map['id'] ?? '',
+      name: map['name'] ?? 'Người dùng',
+      email: map['email'] ?? '',
       points: map['points'] ?? 0,
       level: map['level'] ?? 1,
       unlockedThemes: List<String>.from(map['unlockedThemes'] ?? []),

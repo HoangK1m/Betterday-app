@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart'; // Để format ngày tháng
+import 'package:intl/intl.dart';
 import '../../models/task_model.dart';
 import '../../services/task_service.dart';
 import 'eisenhower_detail_page.dart';
 import 'add_task_sheet.dart';
+import '../../statistics/statistics_page.dart'; 
 
 class EisenhowerPage extends StatefulWidget {
   const EisenhowerPage({super.key});
@@ -13,7 +14,6 @@ class EisenhowerPage extends StatefulWidget {
 }
 
 class _EisenhowerPageState extends State<EisenhowerPage> {
-  // Biến trạng thái: Có ẩn nhiệm vụ đã hoàn thành không?
   bool _hideCompleted = false;
 
   void _showQuickAddSheet() {
@@ -43,7 +43,6 @@ class _EisenhowerPageState extends State<EisenhowerPage> {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F7),
       appBar: AppBar(
-        // [ĐÃ SỬA] Xóa leading (nút mắt bên trái)
         title: const Text(
           'Ma trận Eisenhower',
           style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 24),
@@ -51,8 +50,19 @@ class _EisenhowerPageState extends State<EisenhowerPage> {
         centerTitle: false,
         backgroundColor: const Color(0xFFF5F5F7),
         elevation: 0,
-        // [ĐÃ SỬA] Chuyển nút mắt sang bên phải, Xóa nút 3 chấm
         actions: [
+          // [MỚI] Nút mở trang Thống kê
+          IconButton(
+            icon: const Icon(Icons.bar_chart, color: Colors.blue),
+            tooltip: "Xem thống kê",
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const StatisticsPage()),
+              );
+            },
+          ),
+          
           IconButton(
             icon: Icon(
               _hideCompleted ? Icons.visibility_off : Icons.visibility,
@@ -65,7 +75,7 @@ class _EisenhowerPageState extends State<EisenhowerPage> {
               });
             },
           ),
-          const SizedBox(width: 8), // Khoảng cách nhỏ lề phải
+          const SizedBox(width: 8),
         ],
       ),
       
@@ -188,7 +198,6 @@ class _EisenhowerPageState extends State<EisenhowerPage> {
                       itemBuilder: (context, index) {
                         final task = tasks[index];
                         
-                        // [ĐÃ SỬA] Format: "16 tháng 12" (Ngày trước tháng sau)
                         String? dateString;
                         if (task.dueDate != null) {
                           dateString = "${task.dueDate!.day} tháng ${task.dueDate!.month}";
@@ -200,13 +209,13 @@ class _EisenhowerPageState extends State<EisenhowerPage> {
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 12.0),
                           child: InkWell(
-                            onTap: () {
-                              TaskService.instance.toggleComplete(task);
+                            onTap: () async {
+                              await TaskService.instance.toggleComplete(task);
+                              if (mounted) setState(() {});
                             },
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                // Checkbox
                                 Padding(
                                   padding: const EdgeInsets.only(top: 2.0),
                                   child: Icon(
@@ -216,8 +225,6 @@ class _EisenhowerPageState extends State<EisenhowerPage> {
                                   ),
                                 ),
                                 const SizedBox(width: 8),
-                                
-                                // Nội dung + Ngày giờ
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -234,7 +241,6 @@ class _EisenhowerPageState extends State<EisenhowerPage> {
                                           decorationColor: Colors.grey,
                                         ),
                                       ),
-                                      // Hiển thị thời gian
                                       if (dateString != null && !task.isCompleted)
                                         Padding(
                                           padding: const EdgeInsets.only(top: 2.0),

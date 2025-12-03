@@ -3,10 +3,6 @@ import 'package:intl/intl.dart';
 import '../../models/task_model.dart';
 import '../../services/task_service.dart';
 import 'add_task_sheet.dart';
-import '../../services/user_service.dart';
-import '../../models/user_model.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import '../../statistics/statistics_page.dart';
 
 
 class EisenhowerDetailPage extends StatefulWidget {
@@ -244,43 +240,6 @@ class _EisenhowerDetailPageState extends State<EisenhowerDetailPage> {
       ),
     ),
     actions: [
-      IconButton(
-        icon: const Icon(Icons.bar_chart, color: Colors.blue),
-        onPressed: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => const StatisticsPage()),
-          );
-        },
-      ),
-      // 👉 Hiển thị điểm & cấp độ
-      FutureBuilder<UserModel?>(
-        future: UserService().getUser(FirebaseAuth.instance.currentUser!.uid),
-        builder: (context, snapshot) {
-          if (!snapshot.hasData) return const SizedBox();
-          final user = snapshot.data!;
-          return Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text("Điểm: ${user.points}", style: const TextStyle(fontSize: 14, color: Colors.black)),
-                Text("Cấp: ${user.level}", style: const TextStyle(fontSize: 14, color: Colors.blue)),
-                SizedBox(
-                  width: 60,
-                  child: LinearProgressIndicator(
-                    value: (user.points % 100) / 100,
-                    backgroundColor: Colors.grey.shade300,
-                    color: Colors.blue,
-                    minHeight: 4,
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-
       if (!_isSelectionMode)
         PopupMenuButton<String>(
           icon: const Icon(Icons.more_vert, color: Colors.black),
@@ -463,7 +422,7 @@ class _EisenhowerDetailPageState extends State<EisenhowerDetailPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Checkbox hoặc icon chọn
-          if (_isSelectionMode)
+          if (_isSelectionMode) 
             Padding(
               padding: const EdgeInsets.only(right: 8.0, top: 2),
               child: Icon(
@@ -486,21 +445,6 @@ class _EisenhowerDetailPageState extends State<EisenhowerDetailPage> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                 onChanged: (val) async {
                   await TaskService.instance.toggleComplete(task);
-
-                  // Nếu nhiệm vụ vừa được hoàn thành → cộng điểm theo mức độ ưu tiên
-                  if (val == true) {
-                    final userId = FirebaseAuth.instance.currentUser?.uid;
-                    if (userId != null) {
-                      int points = 0;
-                      switch (task.priority) {
-                        case 3: points = 100; break; // Quan trọng nhất
-                        case 2: points = 50; break;  // Trung bình
-                        case 1: points = 20; break;  // Ít quan trọng
-                        default: points = 10;       // Mặc định
-                      }
-                      await UserService().updatePoints(userId, points);
-                    }
-                  }
                   setState(() {}); // refresh lại UI
                 },
               ),

@@ -34,6 +34,11 @@ class _ProfilePageState extends State<ProfilePage> {
   void _showEditNameDialog() {
     // Lấy tên hiện tại từ Firebase
     String currentName = _currentUser?.displayName ?? "";
+    // [LOGIC MỚI] Nếu tên rỗng, lấy phần đầu email làm mặc định
+    if (currentName.isEmpty && _currentUser?.email != null) {
+      currentName = _currentUser!.email!.split('@')[0];
+    }
+
     TextEditingController nameController = TextEditingController(text: currentName);
 
     showDialog(
@@ -165,14 +170,10 @@ class _ProfilePageState extends State<ProfilePage> {
     setState(() => _isLoading = true);
     try {
       await _currentUser?.delete();
-      // Sau khi xóa thành công, Firebase Auth sẽ tự động đăng xuất.
-      // StreamBuilder ở SettingsPage/MainPage sẽ tự phát hiện và quay về màn hình Login.
       if (mounted) {
-        // Pop hết các màn hình để về trang gốc (tránh lỗi màn hình đen)
         Navigator.of(context).popUntil((route) => route.isFirst);
       }
     } on FirebaseAuthException catch (e) {
-      // Lỗi bảo mật quan trọng: requires-recent-login
       if (e.code == 'requires-recent-login') {
         if (mounted) {
           showDialog(
@@ -206,7 +207,7 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
-  // --- Giả lập Avatar (Giữ nguyên UI) ---
+  // --- Giả lập Avatar ---
   void _showAvatarPicker() {
     showModalBottomSheet(
       context: context,
@@ -250,15 +251,12 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   Widget build(BuildContext context) {
-    // Nếu đang tải hoặc chưa lấy được user
     if (_currentUser == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
-    // Lấy dữ liệu trực tiếp từ Firebase User
-    String displayName = _currentUser?.displayName ?? "";
     String email = _currentUser?.email ?? "";
-    // Nếu email chính bị rỗng (trường hợp Google đôi khi bị), hãy tìm trong providerData
+    // Logic tìm email dự phòng
     if (email.isEmpty) {
       for (var profile in _currentUser!.providerData) {
         if (profile.email != null && profile.email!.isNotEmpty) {
@@ -268,23 +266,24 @@ class _ProfilePageState extends State<ProfilePage> {
       }
     }
     
-    // Kiểm tra xem có phải đăng nhập bằng Google không (để hiện mục Liên kết)
-    // Cách kiểm tra: xem providerData có chứa 'google.com' không
     UserInfo? googleInfo;
     try {
-      googleInfo = _currentUser?.providerData.firstWhere(
-        (info) => info.providerId == 'google.com',
-      );
+      googleInfo = _currentUser?.providerData.firstWhere((info) => info.providerId == 'google.com');
     } catch (e) {
       googleInfo = null;
     }
-    // Logic xác thực (Google luôn là true)
+    
     bool isGoogleLogin = googleInfo != null;
     bool isEmailVerified = isGoogleLogin ? true : (_currentUser?.emailVerified ?? false);
-    // 2. Lấy tên riêng của Google (Nếu Google không trả về tên thì lấy email)
     String googleNameDisplay = "";
     if (googleInfo != null) {
       googleNameDisplay = googleInfo.displayName ?? googleInfo.email ?? "Đã liên kết";
+    }
+
+    // [LOGIC MỚI] Hiển thị tên: DisplayName -> Email prefix -> "U"
+    String displayName = _currentUser?.displayName ?? "";
+    if (displayName.isEmpty && email.isNotEmpty) {
+      displayName = email.split('@')[0];
     }
 
     return Scaffold(
@@ -294,7 +293,6 @@ class _ProfilePageState extends State<ProfilePage> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.black),
-          // Khi quay lại, trả về true để SettingsPage biết mà reload lại tên
           onPressed: () => Navigator.pop(context, true), 
         ),
       ),
@@ -325,11 +323,16 @@ class _ProfilePageState extends State<ProfilePage> {
                               children: [
                                 CircleAvatar(
                                   radius: 24,
-                                  backgroundColor: Colors.grey.shade200,
-                                  child: Text(
-                                    displayName.isNotEmpty ? displayName[0].toUpperCase() : "U",
-                                    style: const TextStyle(fontSize: 20, color: Colors.blue),
-                                  ),
+                                  backgroundColor: Colors.blue.shade100, // [SỬA] Màu nền xanh nhạt
+                                  backgroundImage: _currentUser?.photoURL != null 
+                                      ? NetworkImage(_currentUser!.photoURL!) 
+                                      : null,
+                                  child: _currentUser?.photoURL == null
+                                      ? Text(
+                                          displayName.isNotEmpty ? displayName[0].toUpperCase() : "U",
+                                          style: const TextStyle(fontSize: 20, color: Colors.blue),
+                                        )
+                                      : null,
                                 ),
                                 Container(
                                   padding: const EdgeInsets.all(2),
@@ -347,27 +350,51 @@ class _ProfilePageState extends State<ProfilePage> {
                     // 2. Biệt danh
                     _buildProfileItem(
                       title: "Biệt danh", 
-                      value: displayName.isEmpty ? "Chạm để thiết lập" : displayName,
+                      value: displayName,
                       onTap: _showEditNameDialog,
                       showArrow: true, 
                     ),
                     const Divider(height: 1),
 
-                    // 3. Email
-                    _buildProfileItem(
-                      title: "Email", 
-                      value: email, 
-                      onTap: _handleEmailTap, 
-                      showArrow: false, 
-                      customTrailing: isEmailVerified
-                          ? const Icon(Icons.check_circle, color: Colors.green, size: 20)
-                          : const Row(
-                              children: [
-                                Text("Chưa xác thực", style: TextStyle(color: Colors.red, fontSize: 12)),
-                                SizedBox(width: 5),
-                                Icon(Icons.error, color: Colors.red, size: 20),
-                              ],
-                            ), 
+                    // 3. Email [SỬA LỖI OVERFLOW]
+                    InkWell(
+                      onTap: _handleEmailTap,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        child: Row(
+                          children: [
+                            const Text("Email", style: TextStyle(fontSize: 16)),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      email, 
+                                      style: const TextStyle(fontSize: 16, color: Colors.grey),
+                                      overflow: TextOverflow.ellipsis, // Cắt bớt nếu dài
+                                      maxLines: 1,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  if (isEmailVerified)
+                                    const Icon(Icons.check_circle, color: Colors.green, size: 20)
+                                  else
+                                    const Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text("Chưa xác thực", style: TextStyle(color: Colors.red, fontSize: 11)),
+                                        SizedBox(width: 4),
+                                        Icon(Icons.error, color: Colors.red, size: 18),
+                                      ],
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                     const Divider(height: 1),
 
@@ -381,22 +408,21 @@ class _ProfilePageState extends State<ProfilePage> {
 
               const SizedBox(height: 10),
 
-              // --- GROUP 2: LIÊN KẾT (Chỉ hiện nếu là Google Login) ---
+              // --- GROUP 2: LIÊN KẾT ---
               if (googleInfo != null) 
                 Container(
                   color: Colors.white,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: _buildProfileItem(
                     title: "Google", 
-                    value: googleNameDisplay, // <-- Dùng tên gốc của Google ở đây
+                    value: googleNameDisplay, 
                     onTap: () {},
-                    // showArrow: true,
                   ),
                 ),
 
               const Spacer(),
 
-              // --- NÚT XÓA TÀI KHOẢN ---
+              // --- NÚT XÓA ---
               Padding(
                 padding: const EdgeInsets.all(20.0),
                 child: SizedBox(
@@ -420,7 +446,6 @@ class _ProfilePageState extends State<ProfilePage> {
             ],
           ),
 
-          // Loading overlay
           if (_isLoading)
             Container(
               color: Colors.black12,
@@ -431,11 +456,10 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  // Widget build item tùy chỉnh
   Widget _buildProfileItem({
     required String title, 
     required String value, 
-    required VoidCallback onTap,
+    required VoidCallback onTap, 
     bool showArrow = false,
     Widget? customTrailing,
   }) {
@@ -458,7 +482,6 @@ class _ProfilePageState extends State<ProfilePage> {
                     )
                   ),
                 const SizedBox(width: 8),
-                
                 if (customTrailing != null)
                   customTrailing
                 else if (showArrow)
