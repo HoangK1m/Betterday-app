@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import '../../models/habit_model.dart';
-import '../../services/habit_service.dart';
-import 'add_habit_screen.dart';
+import '../../../models/habit_model.dart';
+import '../../../services/habit_service.dart';
+import '../habit/add_habit_screen.dart';
 
 class TodayPage extends StatefulWidget {
   const TodayPage({Key? key}) : super(key: key);
@@ -11,6 +11,9 @@ class TodayPage extends StatefulWidget {
 }
 
 class _TodayPageState extends State<TodayPage> {
+  // [MỚI] Biến để đóng mở danh sách
+  bool _isExpanded = true;
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -25,7 +28,6 @@ class _TodayPageState extends State<TodayPage> {
         ],
       ),
       
-      // Nút FAB luôn hiện để thêm mới
       floatingActionButton: SizedBox(
         height: 65.0, width: 65.0,
         child: FloatingActionButton(
@@ -39,7 +41,6 @@ class _TodayPageState extends State<TodayPage> {
         ),
       ),
       
-      // BODY: Sử dụng StreamBuilder làm gốc để quyết định giao diện
       body: StreamBuilder<List<Habit>>(
         stream: HabitService.instance.getHabitsByDate(DateTime.now()),
         builder: (context, snapshot) {
@@ -50,31 +51,22 @@ class _TodayPageState extends State<TodayPage> {
 
           final habits = snapshot.data ?? [];
 
-          // TRƯỜNG HỢP 1: KHÔNG CÓ THÓI QUEN -> HIỆN GIAO DIỆN TRỐNG (MẶT TRĂNG)
           if (habits.isEmpty) {
             return Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  // Thay Icon này bằng Image.asset('assets/images/moon.png') của bạn
                   Icon(Icons.nightlight_round, size: 100, color: Colors.blue.shade200), 
                   const SizedBox(height: 20),
-                  const Text(
-                    "Không có nhiệm vụ hôm nay",
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
+                  const Text("Không có nhiệm vụ hôm nay", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
-                  const Text(
-                    "Đã khuya rồi, nghỉ ngơi sớm nhé",
-                    style: TextStyle(color: Colors.grey),
-                  ),
-                  const SizedBox(height: 100), // Đẩy nội dung lên một chút cho đẹp
+                  const Text("Đã khuya rồi, nghỉ ngơi sớm nhé", style: TextStyle(color: Colors.grey)),
+                  const SizedBox(height: 100),
                 ],
               ),
             );
           }
 
-          // TRƯỜNG HỢP 2: CÓ THÓI QUEN -> HIỆN KHUNG TRẮNG DANH SÁCH
           return SingleChildScrollView(
             child: Container(
               margin: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 5.0),
@@ -83,31 +75,41 @@ class _TodayPageState extends State<TodayPage> {
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(10.0),
                 boxShadow: [
-                  BoxShadow(color: Colors.grey.withOpacity(0.1), spreadRadius: 2, blurRadius: 10, offset: const Offset(0, 5)),
+                  BoxShadow(color: Colors.grey.withValues(alpha: 0.1), spreadRadius: 2, blurRadius: 10, offset: const Offset(0, 5)),
                 ],
               ),
               child: Column(
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text('THÓI QUEN (${habits.length})', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.grey[600])),
-                      const Icon(Icons.expand_more, color: Colors.grey, size: 20),
-                    ],
+                  // [SỬA] Bọc trong InkWell để bấm đóng mở
+                  InkWell(
+                    onTap: () {
+                      setState(() {
+                        _isExpanded = !_isExpanded;
+                      });
+                    },
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('THÓI QUEN (${habits.length})', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.grey[600])),
+                        // [SỬA] Đổi icon theo trạng thái
+                        Icon(_isExpanded ? Icons.expand_less : Icons.expand_more, color: Colors.grey, size: 20),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 15),
                   
-                  // List items
-                  ListView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    padding: EdgeInsets.zero,
-                    itemCount: habits.length,
-                    itemBuilder: (context, index) {
-                      final habit = habits[index];
-                      return _buildHabitItem(habit);
-                    },
-                  ),
+                  // [SỬA] Ẩn hiện danh sách
+                  if (_isExpanded)
+                    ListView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      padding: EdgeInsets.zero,
+                      itemCount: habits.length,
+                      itemBuilder: (context, index) {
+                        final habit = habits[index];
+                        return _buildHabitItem(habit);
+                      },
+                    ),
                 ],
               ),
             ),
@@ -132,12 +134,14 @@ class _TodayPageState extends State<TodayPage> {
             Container(
               width: 36, height: 36,
               decoration: BoxDecoration(
-                color: isCompleted ? habit.color.withOpacity(0.2) : Colors.grey.shade100,
+                // [SỬA] Lấy màu của chính habit đó
+                color: isCompleted ? habit.color.withValues(alpha: 0.2) : habit.color.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
                 border: isCompleted ? Border.all(color: habit.color, width: 2) : null,
               ),
               child: isCompleted 
                 ? Icon(Icons.check, color: habit.color, size: 20)
+                // [SỬA] Text icon cũng lấy màu habit nếu chưa xong (để dễ nhìn hơn) hoặc giữ nguyên đen
                 : Center(child: Text(habit.iconCode, style: const TextStyle(fontSize: 18))),
             ),
             const SizedBox(width: 16),

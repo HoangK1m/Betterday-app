@@ -108,7 +108,7 @@ class _StatisticsPageState extends State<StatisticsPage> with SingleTickerProvid
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F7),
       appBar: AppBar(
-        title: const Text("Thống kê & Cấp độ", style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+        title: const Text("Thống kê ma trận", style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
         backgroundColor: Colors.white,
         elevation: 0,
         leading: const BackButton(color: Colors.black),

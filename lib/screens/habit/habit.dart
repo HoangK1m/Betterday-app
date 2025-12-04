@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:cloud_firestore/cloud_firestore.dart'; 
 import 'add_habit_screen.dart';
-import '../../models/habit_model.dart';
-import '../../services/habit_service.dart';
+import '../../../models/habit_model.dart';
+import '../../../services/habit_service.dart';
+import '../../statistics/habit_statistics_page.dart';
 
 class HabitPage extends StatefulWidget {
   const HabitPage({super.key});
@@ -239,6 +240,13 @@ class _HabitPageState extends State<HabitPage> {
         elevation: 0,
         title: const Text('Thói quen', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
         actions: [
+          // Nút Thống kê Habit
+          IconButton(
+            icon: const Icon(Icons.bar_chart, color: Colors.blue),
+            onPressed: () {
+              Navigator.push(context, MaterialPageRoute(builder: (context) => const HabitStatisticsPage()));
+            },
+          ),
           IconButton(
             tooltip: "Về hôm nay",
             icon: const Icon(Icons.event_available, color: Colors.blue),

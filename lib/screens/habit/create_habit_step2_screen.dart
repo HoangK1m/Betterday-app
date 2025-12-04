@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:intl/intl.dart';
-import '../../services/habit_service.dart';
+import '../../../services/habit_service.dart';
 
 class CreateHabitStep2Screen extends StatefulWidget {
   final String title;

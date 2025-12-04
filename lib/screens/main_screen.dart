@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'habit.dart'; // Import trang habit.dart
-import 'today.dart'; // Import trang today.dart
+import 'habit/habit.dart'; // Import trang habit.dart
+import 'today/today.dart'; // Import trang today.dart
 import 'settings/settings_page.dart';
 import 'eisenhower/eisenhower_page.dart';
 

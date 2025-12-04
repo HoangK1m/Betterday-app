@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import '../../services/habit_service.dart';
+import '../../../services/habit_service.dart';
 import 'create_habit_step1_screen.dart';
-import 'admin/admin_template_manager.dart'; 
+import '../admin/admin_template_manager.dart'; 
 
 class AddHabitScreen extends StatefulWidget {
   const AddHabitScreen({Key? key}) : super(key: key);
