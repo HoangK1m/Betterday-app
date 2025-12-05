@@ -82,16 +82,26 @@ class TaskService {
     required bool hasTime,
     required String reminder,
     required String repeat,
+    String? quadrant,
   }) async {
     try {
-      await _firestore.collection('tasks').doc(taskId).update({
+      // Gom tất cả dữ liệu cần update vào 1 Map
+      final Map<String, dynamic> data = {
         'title': title,
         'priority': priority,
         'dueDate': dueDate != null ? Timestamp.fromDate(dueDate) : null,
         'hasTime': hasTime,
         'reminder': reminder,
         'repeat': repeat,
-      });
+      };
+
+      // Nếu có quadrant mới (do đổi màu cờ), thêm vào Map
+      if (quadrant != null) {
+        data['quadrant'] = quadrant;
+      }
+
+      // Gọi update 1 lần duy nhất
+      await _firestore.collection('tasks').doc(taskId).update(data);
     } catch (e) {
       debugPrint("Lỗi update task: $e");
     }

@@ -155,15 +155,25 @@ class _SettingsPageState extends State<SettingsPage> {
                                     if (isAdmin) 
                                       const Icon(Icons.verified, color: Colors.blue, size: 20),
                                     // [CHỈNH SỬA] Huy hiệu Level (Vàng cam - Không khung)
-                                    Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        // Icon vương miện/sao
-                                        const Icon(Icons.military_tech, color: Colors.orange, size: 18), 
-                                        const SizedBox(width: 0),
-                                        // Số Level
-                                        Text("Lv.$level", style: const TextStyle(fontSize: 14, color: Colors.orange, fontWeight: FontWeight.bold)),
-                                      ],
+                                    Container(
+                                      margin: const EdgeInsets.only(left: 5),
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: _getLevelColor(level).withOpacity(0.1), // Nền nhạt
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(color: _getLevelColor(level), width: 1), // Viền đậm
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(_getLevelIconData(level), color: _getLevelColor(level), size: 16),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            "Lv.$level", 
+                                            style: TextStyle(fontSize: 14, color: _getLevelColor(level), fontWeight: FontWeight.bold)
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -265,5 +275,23 @@ class _SettingsPageState extends State<SettingsPage> {
   
   Widget _buildDivider() {
     return const Divider(height: 1, indent: 60, color: Colors.black12);
+  }
+  Color _getLevelColor(int level) {
+    if (level <= 2) return Colors.lightGreenAccent;     // Mới bắt đầu → nổi bật, ấm áp
+    if (level <= 4) return Colors.cyanAccent;           // Cấp thấp → tươi sáng, năng động
+    if (level <= 5) return Colors.deepOrangeAccent;           // Cấp trung → tươi mát
+    if (level <= 6) return Colors.amberAccent;           // Cấp khá → uyển chuyển, đáng tin
+    if (level <= 7) return Colors.pink;                 // Cấp cao → ổn định, trưởng thành
+    if (level <= 8) return Colors.purpleAccent;         // Cấp rất cao → quý phái, nổi bật
+    if (level <= 9) return Colors.red;            // Cấp sắp tối đa → mạnh mẽ, quyết liệt
+    return Colors.black;                                // Cấp tối đa → vàng rực rỡ, cao quý
+  }
+
+  IconData _getLevelIconData(int level) {
+    if (level <= 2) return Icons.spa;                   // Biểu tượng cây/lá → khởi đầu, tươi mới
+    if (level <= 4) return Icons.local_fire_department; // Lửa → năng lượng, động lực
+    if (level <= 6) return Icons.emoji_events;          // Cúp → đạt thành tích
+    if (level <= 8) return Icons.star;                  // Ngôi sao → nổi bật, xuất sắc
+    return Icons.workspace_premium;                     // Huy chương vàng → cao quý, tối đa
   }
 }

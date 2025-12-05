@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart'; // [CẦN THÊM] Để lấy ID người đang đăng nhập
+import 'package:firebase_auth/firebase_auth.dart'; 
 import '../../services/admin_service.dart';
 
 enum SortType { newest, oldest, a_z, z_a }
@@ -18,7 +18,6 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
   SortType _currentSort = SortType.newest; 
   bool _filterAdminOnly = false; 
 
-  // [MỚI] Lấy ID của người đang dùng app (Chính là bạn)
   final String _currentUserId = FirebaseAuth.instance.currentUser?.uid ?? "";
 
   @override
@@ -31,7 +30,6 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
     });
   }
 
-  // --- 1. TÍNH NĂNG PREMIUM ---
   void _showPremiumLock() {
     showDialog(
       context: context,
@@ -51,9 +49,7 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.amber),
-            onPressed: () {
-              Navigator.pop(context);
-            }, 
+            onPressed: () => Navigator.pop(context), 
             child: const Text("Nâng cấp ngay", style: TextStyle(color: Colors.black)),
           )
         ],
@@ -61,7 +57,6 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
     );
   }
 
-  // --- 2. TỰ HỦY QUYỀN ADMIN (TỪ CHỨC) ---
   void _confirmResignAdmin() {
     showDialog(
       context: context,
@@ -73,13 +68,9 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
             onPressed: () async {
-              Navigator.pop(context); // Đóng dialog
-              
-              // Hạ cấp chính mình
+              Navigator.pop(context); 
               await AdminService.instance.updateUserRole(_currentUserId, 'user');
-              
               if (mounted) {
-                // Đóng trang quản lý ngay lập tức vì không còn là admin
                 Navigator.of(context).pop(); 
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text("Bạn đã trở thành User thường.")),
@@ -93,7 +84,6 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
     );
   }
 
-  // Dialog cấp quyền User -> Admin
   void _showGrantAdminDialog(String uid, String email) {
     showDialog(
       context: context,
@@ -155,7 +145,6 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
       ),
       body: Column(
         children: [
-          // THANH TÌM KIẾM
           Container(
             padding: const EdgeInsets.all(16),
             color: Colors.white,
@@ -170,7 +159,6 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
             ),
           ),
           
-          // DANH SÁCH USER
           Expanded(
             child: StreamBuilder<QuerySnapshot>(
               stream: AdminService.instance.getAllUsers(),
@@ -179,7 +167,6 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
                 
                 List<DocumentSnapshot> docs = snapshot.data!.docs;
 
-                // LỌC & SẮP XẾP
                 if (_searchText.isNotEmpty) {
                   docs = docs.where((doc) {
                     final data = doc.data() as Map<String, dynamic>;
@@ -217,11 +204,11 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
                   itemBuilder: (context, index) {
                     final data = docs[index].data() as Map<String, dynamic>;
                     final uid = docs[index].id;
-                    final email = data['email'] ?? 'No Email';
+                    final email = data['email'] ?? data['name'] ?? data['No email'];
+                    final name = data['name'] ?? 'Chưa đặt tên'; // [MỚI] Lấy tên
                     final role = data['role'] ?? 'user';
                     
                     final isTargetAdmin = role == 'admin';
-                    // [MỚI] Kiểm tra xem item này có phải là chính mình không?
                     final isMe = uid == _currentUserId; 
 
                     return Card(
@@ -232,19 +219,28 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
                           backgroundColor: isTargetAdmin ? Colors.blue.shade100 : Colors.grey.shade200,
                           child: Icon(isTargetAdmin ? Icons.verified : Icons.person, color: isTargetAdmin ? Colors.blue : Colors.grey),
                         ),
-                        title: Text(email, style: const TextStyle(fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis),
+                        // [FIX] Ưu tiên hiện Email, nếu không có thì hiện thông báo
+                        title: Text(
+                          email ?? 'Chưa cập nhật email', 
+                          style: TextStyle(fontWeight: FontWeight.bold, color: email == null ? Colors.red : Colors.black), 
+                          overflow: TextOverflow.ellipsis
+                        ),
+                        // [FIX] Thay chữ "Người dùng" bằng Biệt danh (name)
                         subtitle: Row(
                           children: [
-                            Text(isTargetAdmin ? "Quản trị viên" : "Người dùng"),
+                            if (isTargetAdmin)
+                              const Text("Quản trị viên", style: TextStyle(color: Colors.blue, fontWeight: FontWeight.bold))
+                            else
+                              Text(name), // Hiển thị biệt danh
+                            
                             if (isMe) 
                               const Text(" (Bạn)", style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold)),
                           ],
                         ),
                         
-                        // --- LOGIC PHÂN QUYỀN NÚT BẤM ---
                         trailing: _buildTrailingButton(
                           uid: uid, 
-                          email: email, 
+                          email: email ?? name, 
                           isTargetAdmin: isTargetAdmin, 
                           isMe: isMe
                         ),
@@ -260,16 +256,13 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
     );
   }
 
-  // Tách widget nút bấm ra cho dễ nhìn
   Widget _buildTrailingButton({
     required String uid, 
     required String email, 
     required bool isTargetAdmin, 
     required bool isMe
   }) {
-    // TRƯỜNG HỢP 1: LÀ ADMIN
     if (isTargetAdmin) {
-      // Nếu là chính mình -> Được quyền tự hủy
       if (isMe) {
         return TextButton.icon(
           onPressed: _confirmResignAdmin,
@@ -277,9 +270,7 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
           label: const Text("Từ chức", style: TextStyle(color: Colors.redAccent, fontSize: 12)),
           style: TextButton.styleFrom(backgroundColor: Colors.red.shade50),
         );
-      } 
-      // Nếu là Admin khác -> Chỉ hiện chữ "Admin" (Không đụng vào được)
-      else {
+      } else {
         return const Chip(
           label: Text("Admin", style: TextStyle(fontSize: 12, color: Colors.blue)),
           backgroundColor: Colors.transparent,
@@ -288,17 +279,14 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
       }
     }
 
-    // TRƯỜNG HỢP 2: LÀ USER THƯỜNG
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Nút thăng chức
         IconButton(
           icon: const Icon(Icons.arrow_circle_up, color: Colors.green),
           tooltip: "Thăng cấp Admin",
           onPressed: () => _showGrantAdminDialog(uid, email),
         ),
-        // Nút xóa (Premium)
         IconButton(
           icon: const Icon(Icons.delete_outline, color: Colors.grey),
           tooltip: "Xóa (Premium)",

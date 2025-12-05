@@ -78,6 +78,15 @@ class _ProfilePageState extends State<ProfilePage> {
       await _currentUser?.updateDisplayName(newName);
       await _refreshUser(); // Tải lại để thấy tên mới ngay lập tức
       
+      // 2. [QUAN TRỌNG] Cập nhật tên trong Firestore (để Bảng xếp hạng thấy)
+      if (_currentUser != null) {
+        await FirebaseFirestore.instance.collection('users').doc(_currentUser!.uid).update({
+          'name': newName,
+        });
+      }
+
+      await _refreshUser(); // Tải lại dữ liệu local
+      
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text("Đã cập nhật tên thành công!")),

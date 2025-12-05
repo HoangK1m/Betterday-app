@@ -15,18 +15,31 @@ class EisenhowerPage extends StatefulWidget {
 
 class _EisenhowerPageState extends State<EisenhowerPage> {
   bool _hideCompleted = false;
-
+  // Hàm mapping từ Priority sang Quadrant
+  String _getQuadrantFromPriority(int priority) {
+    switch (priority) {
+      case 3: return "I";   // Đỏ
+      case 2: return "II";  // Cam
+      case 1: return "III"; // Xanh
+      default: return "IV"; // Xám
+    }
+  }
+  
   void _showQuickAddSheet() {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) => AddTaskSheet(
-        quadrant: "I",
+        quadrant: "I", // Mặc định mở lên là đỏ, nhưng quan trọng là lúc Save
         onSave: (title, priority, date, hasTime, reminder, repeat) async {
+          
+          // [LOGIC MỚI] Tính toán Quadrant dựa trên màu cờ (priority)
+          String targetQuadrant = _getQuadrantFromPriority(priority);
+
           await TaskService.instance.addTask(
             title: title, 
-            quadrant: "I", 
+            quadrant: targetQuadrant, // Dùng quadrant đã tính toán
             priority: priority, 
             dueDate: date,
             hasTime: hasTime,

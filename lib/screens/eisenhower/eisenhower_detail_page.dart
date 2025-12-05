@@ -32,20 +32,35 @@ class _EisenhowerDetailPageState extends State<EisenhowerDetailPage> {
     "SAU ĐÓ": true,
     "KHÔNG CÓ NGÀY": true,
   };
-
+  // Hàm mapping từ Priority sang Quadrant
+  String _getQuadrantFromPriority(int priority) {
+    switch (priority) {
+      case 3: return "I";
+      case 2: return "II";
+      case 1: return "III";
+      default: return "IV";
+    }
+  }
   void _showAddTaskSheet({TaskModel? task}) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) => AddTaskSheet(
-        quadrant: widget.roman,
+        // Nếu là thêm mới thì lấy quadrant hiện tại của trang
+        // Nếu là edit thì lấy quadrant của task (thực ra edit xong nó sẽ nhảy)
+        quadrant: task?.quadrant ?? widget.roman, 
         taskToEdit: task,
         onSave: (title, priority, date, hasTime, reminder, repeat) async {
+          
+          // [LOGIC MỚI] Xác định ô đích dựa trên màu cờ
+          String targetQuadrant = _getQuadrantFromPriority(priority);
+
           if (task == null) {
+            // --- THÊM MỚI ---
             await TaskService.instance.addTask(
               title: title, 
-              quadrant: widget.roman, 
+              quadrant: targetQuadrant, // Lưu vào ô tương ứng màu cờ
               priority: priority, 
               dueDate: date,
               hasTime: hasTime,
@@ -53,6 +68,7 @@ class _EisenhowerDetailPageState extends State<EisenhowerDetailPage> {
               repeat: repeat,
             );
           } else {
+            // --- CẬP NHẬT ---
             await TaskService.instance.updateTask(
               taskId: task.id,
               title: title,
@@ -61,6 +77,7 @@ class _EisenhowerDetailPageState extends State<EisenhowerDetailPage> {
               hasTime: hasTime,
               reminder: reminder,
               repeat: repeat,
+              quadrant: targetQuadrant, // [QUAN TRỌNG] Cập nhật luôn ô mới
             );
           }
         },

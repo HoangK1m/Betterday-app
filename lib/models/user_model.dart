@@ -6,6 +6,7 @@ class UserModel {
   int level;
   List<String> unlockedThemes;
   List<String> unlockedIcons;
+  String? photoURL;
 
   UserModel({
     required this.id,
@@ -15,6 +16,7 @@ class UserModel {
     this.level = 1,
     List<String>? unlockedThemes,
     List<String>? unlockedIcons,
+    this.photoURL,
   })  : unlockedThemes = unlockedThemes ?? [],
         unlockedIcons = unlockedIcons ?? [];
 
@@ -47,6 +49,7 @@ class UserModel {
       'level': level,
       'unlockedThemes': unlockedThemes,
       'unlockedIcons': unlockedIcons,
+      'photoURL': photoURL,
     };
   }
 
@@ -60,6 +63,7 @@ class UserModel {
       level: map['level'] ?? 1,
       unlockedThemes: List<String>.from(map['unlockedThemes'] ?? []),
       unlockedIcons: List<String>.from(map['unlockedIcons'] ?? []),
+      photoURL: map['photoURL'],
     );
   }
 }
