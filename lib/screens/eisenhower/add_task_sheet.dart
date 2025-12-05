@@ -68,13 +68,11 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
         initialDate: _selectedDate,
         initialHasTime: _hasTime,
         initialReminder: _reminder,
-        initialRepeat: _repeat,
-        onApply: (date, hasTime, reminder, repeat) {
+        onApply: (date, hasTime, reminder) {
           setState(() {
             _selectedDate = date;
             _hasTime = hasTime;
             _reminder = reminder;
-            _repeat = repeat;
           });
           Future.delayed(const Duration(milliseconds: 300), () {
             if (mounted) _focusNode.requestFocus();
@@ -91,37 +89,6 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
       case 1: return Colors.blue;
       default: return Colors.grey;
     }
-  }
-
-  // [ĐÃ SỬA] Đẩy menu lên cao hơn
-  void _showPriorityMenu(BuildContext context) {
-    final RenderBox button = context.findRenderObject() as RenderBox;
-    final RenderBox overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
-    
-    // Lấy vị trí nút
-    final Offset buttonPosition = button.localToGlobal(Offset.zero, ancestor: overlay);
-    
-    // Tính toán vị trí hiển thị (Đẩy lên trên nút 200px)
-    final RelativeRect position = RelativeRect.fromLTRB(
-      buttonPosition.dx,
-      buttonPosition.dy - 200, // Trừ đi số lớn để đẩy lên trên
-      buttonPosition.dx + button.size.width,
-      buttonPosition.dy,
-    );
-
-    showMenu(
-      context: context,
-      position: position,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      items: [
-        _buildPriorityItem(3, "Ưu tiên cao", Colors.red),
-        _buildPriorityItem(2, "Ưu tiên trung bình", Colors.orange),
-        _buildPriorityItem(1, "Ưu tiên thấp", Colors.blue),
-        _buildPriorityItem(0, "Không ưu tiên", Colors.grey),
-      ],
-    ).then((value) {
-      if (value != null) setState(() => _selectedPriority = value);
-    });
   }
 
   PopupMenuItem<int> _buildPriorityItem(int value, String text, Color color) {
@@ -186,14 +153,22 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
                   onPressed: _openAdvancedPicker,
                 ),
                 
-                Builder(
-                  builder: (ctx) => IconButton(
-                    icon: Icon(
-                      _selectedPriority == 0 ? Icons.flag_outlined : Icons.flag, 
-                      color: _getPriorityColor(_selectedPriority)
-                    ),
-                    onPressed: () => _showPriorityMenu(ctx),
+                PopupMenuButton<int>(
+                  tooltip: "Độ ưu tiên",
+                  offset: const Offset(0, -150), // Đẩy menu lên trên nút bấm
+                  icon: Icon(
+                    _selectedPriority == 0 ? Icons.flag_outlined : Icons.flag,
+                    color: _getPriorityColor(_selectedPriority),
                   ),
+                  onSelected: (value) {
+                    setState(() => _selectedPriority = value);
+                  },
+                  itemBuilder: (context) => [
+                    _buildPriorityItem(3, "Ưu tiên cao", Colors.red),
+                    _buildPriorityItem(2, "Ưu tiên trung bình", Colors.orange),
+                    _buildPriorityItem(1, "Ưu tiên thấp", Colors.blue),
+                    _buildPriorityItem(0, "Không ưu tiên", Colors.grey),
+                  ],
                 ),
                 
                 const Spacer(),

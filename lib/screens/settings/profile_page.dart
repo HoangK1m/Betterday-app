@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/services.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -169,7 +170,20 @@ class _ProfilePageState extends State<ProfilePage> {
   Future<void> _deleteAccountFirebase() async {
     setState(() => _isLoading = true);
     try {
+      String uid = _currentUser!.uid;
+
+      // 1. [MỚI] Xóa dữ liệu trên Firestore TRƯỚC
+      // Xóa thông tin user
+      await FirebaseFirestore.instance.collection('users').doc(uid).delete();
+      
+      // (Tùy chọn) Xóa sạch thói quen và task của user này để dọn rác
+      // Nếu bạn đã có Cloud Function làm việc này thì có thể bỏ qua, 
+      // nhưng làm ở đây cho chắc chắn cập nhật UI ngay lập tức.
+      await _deleteAllUserData(uid);
+
+      // 2. Sau đó mới xóa tài khoản đăng nhập (Auth)
       await _currentUser?.delete();
+
       if (mounted) {
         Navigator.of(context).popUntil((route) => route.isFirst);
       }
@@ -202,9 +216,30 @@ class _ProfilePageState extends State<ProfilePage> {
       }
     } catch (e) {
        // Lỗi khác
+       debugPrint("Lỗi xóa account: $e");
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  // [MỚI] Hàm phụ trợ để dọn sạch dữ liệu rác của user (Habits, Tasks)
+  Future<void> _deleteAllUserData(String uid) async {
+    final firestore = FirebaseFirestore.instance;
+    final batch = firestore.batch();
+
+    // 1. Tìm và xóa Habits
+    var habits = await firestore.collection('habits').where('userId', isEqualTo: uid).get();
+    for (var doc in habits.docs) {
+      batch.delete(doc.reference);
+    }
+
+    // 2. Tìm và xóa Tasks
+    var tasks = await firestore.collection('tasks').where('userId', isEqualTo: uid).get();
+    for (var doc in tasks.docs) {
+      batch.delete(doc.reference);
+    }
+
+    await batch.commit();
   }
 
   // --- Giả lập Avatar ---

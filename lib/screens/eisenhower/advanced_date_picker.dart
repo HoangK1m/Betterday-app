@@ -4,16 +4,14 @@ class AdvancedDatePicker extends StatefulWidget {
   final DateTime? initialDate;
   final bool initialHasTime;
   final String initialReminder;
-  final String initialRepeat;
 
-  final Function(DateTime? date, bool hasTime, String reminder, String repeat) onApply;
+  final Function(DateTime? date, bool hasTime, String reminder) onApply;
 
   const AdvancedDatePicker({
     super.key,
     this.initialDate,
     this.initialHasTime = false,
     this.initialReminder = "Đúng giờ",
-    this.initialRepeat = "Không có",
     required this.onApply,
   });
 
@@ -25,15 +23,6 @@ class _AdvancedDatePickerState extends State<AdvancedDatePicker> {
   DateTime _selectedDate = DateTime.now();
   TimeOfDay? _selectedTime;
   String _reminder = "Đúng giờ";
-  String _repeat = "Không có";
-
-  final List<String> _repeatOptions = [
-    "Không có",
-    "Hàng ngày",
-    "Hàng tuần",
-    "Hàng tháng",
-    "Hàng năm"
-  ];
 
   @override
   void initState() {
@@ -45,7 +34,6 @@ class _AdvancedDatePickerState extends State<AdvancedDatePicker> {
       _selectedTime = TimeOfDay.fromDateTime(widget.initialDate!);
     }
     _reminder = widget.initialReminder;
-    _repeat = widget.initialRepeat;
   }
 
   void _pickTime() async {
@@ -54,27 +42,6 @@ class _AdvancedDatePickerState extends State<AdvancedDatePicker> {
       initialTime: _selectedTime ?? TimeOfDay.now(),
     );
     if (picked != null) setState(() => _selectedTime = picked);
-  }
-
-  void _showRepeatDialog() {
-    showModalBottomSheet(
-      context: context,
-      builder: (context) {
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: _repeatOptions.map((option) {
-            return ListTile(
-              title: Text(option),
-              trailing: _repeat == option ? const Icon(Icons.check, color: Colors.blue) : null,
-              onTap: () {
-                setState(() => _repeat = option);
-                Navigator.pop(context);
-              },
-            );
-          }).toList(),
-        );
-      },
-    );
   }
 
   @override
@@ -106,7 +73,7 @@ class _AdvancedDatePickerState extends State<AdvancedDatePicker> {
                 IconButton(
                   icon: const Icon(Icons.check, color: Colors.blue), 
                   onPressed: () {
-                    widget.onApply(finalDateTime, _selectedTime != null, _reminder, _repeat);
+                    widget.onApply(finalDateTime, _selectedTime != null, _reminder);
                     Navigator.pop(context);
                   }
                 ),
@@ -148,13 +115,6 @@ class _AdvancedDatePickerState extends State<AdvancedDatePicker> {
                     isActive: true, 
                     onTap: () { /* TODO: Notification logic */ },
                   ),
-                  _buildOptionRow(
-                    icon: Icons.cached, 
-                    label: "Lặp lại", 
-                    value: _repeat, 
-                    isActive: _repeat != "Không có",
-                    onTap: _showRepeatDialog,
-                  ),
                 ],
               ),
             ),
@@ -168,7 +128,6 @@ class _AdvancedDatePickerState extends State<AdvancedDatePicker> {
                 setState(() {
                   _selectedDate = DateTime.now();
                   _selectedTime = null;
-                  _repeat = "Không có";
                   _reminder = "Đúng giờ";
                 });
               },
