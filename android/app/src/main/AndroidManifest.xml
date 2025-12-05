@@ -1,4 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    package="com.example.betterday_app"> <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="betterday_app"
         android:name="${applicationName}"

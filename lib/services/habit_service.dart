@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../models/habit_model.dart';
 import 'user_service.dart';
 import 'package:flutter/material.dart';
+import 'community_service.dart';
 
 class HabitService {
   // Singleton pattern: Chỉ tạo 1 instance duy nhất trong toàn app
@@ -149,25 +150,38 @@ class HabitService {
   }
 
   // 3. CHECK-IN / UN-CHECK (LOGIC MỚI: Check theo ngày cụ thể)
-  // [CẬP NHẬT] Thêm logic cộng/trừ điểm vào toggleCheckIn
   Future<void> toggleCheckIn(Habit habit, DateTime date) async {
     final docRef = _firestore.collection('habits').doc(habit.id);
-
     DateTime dateOnly = DateTime(date.year, date.month, date.day);
     Timestamp timestamp = Timestamp.fromDate(dateOnly);
 
     if (habit.isCompletedOnDate(dateOnly)) {
-      // Bỏ check -> TRỪ 1 điểm
+      // UN-CHECK: Trừ điểm
       await docRef.update({
         'completedDates': FieldValue.arrayRemove([timestamp]),
       });
       await UserService().updatePoints(_currentUserId, -1);
     } else {
-      // Check -> CỘNG 1 điểm
+      // CHECK-IN: Cộng điểm
       await docRef.update({
         'completedDates': FieldValue.arrayUnion([timestamp]),
       });
       await UserService().updatePoints(_currentUserId, 1);
+
+      // [LOGIC MỚI - ĐÃ SỬA]
+      int newTotal = habit.totalCompleted + 1;
+
+      // ƯU TIÊN 1: Kiểm tra xem đã VỀ ĐÍCH chưa?
+      // Nếu có mục tiêu (targetDays > 0) và số ngày làm == mục tiêu
+      if (habit.targetDays > 0 && newTotal == habit.targetDays) {
+        // Đây là ngày cuối cùng! -> Gọi hàm Chúc mừng hoàn thành
+        // Truyền habit.targetDays để hiện đúng số 9 (hoặc 21, 30...) thay vì số hiện tại
+        await CommunityService.instance.autoPostChallengeComplete(
+          habit.title, 
+          habit.description,
+          habit.targetDays // [QUAN TRỌNG] Truyền tổng ngày mục tiêu
+        );
+      } 
     }
   }
 
