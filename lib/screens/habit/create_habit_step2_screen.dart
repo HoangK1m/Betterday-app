@@ -8,6 +8,9 @@ class CreateHabitStep2Screen extends StatefulWidget {
   final String subtitle;
   final String iconCode;
   final int colorValue;
+  // [MỚI] Nhận dữ liệu gợi ý
+  final String? suggestedTime; // "HH:mm"
+  final int? suggestedTargetDays;
 
   const CreateHabitStep2Screen({
     super.key,
@@ -15,6 +18,8 @@ class CreateHabitStep2Screen extends StatefulWidget {
     required this.subtitle,
     required this.iconCode,
     required this.colorValue,
+    this.suggestedTime,
+    this.suggestedTargetDays,
   });
 
   @override
@@ -37,6 +42,37 @@ class _CreateHabitStep2ScreenState extends State<CreateHabitStep2Screen> {
 
   // [MỚI] Biến lưu giờ nhắc nhở
   TimeOfDay? _reminderTime;
+
+  @override
+  void initState() {
+    super.initState();
+    
+    // [MỚI] Điền sẵn Số ngày mục tiêu từ AI
+    if (widget.suggestedTargetDays != null) {
+      _targetDays = widget.suggestedTargetDays!;
+    } else {
+      _targetDays = 21; // Mặc định nếu không có AI
+    }
+
+    // [MỚI] Điền sẵn Giờ nhắc nhở từ AI
+    if (widget.suggestedTime != null) {
+      try {
+        final parts = widget.suggestedTime!.split(':');
+        if (parts.length == 2) {
+          _reminderTime = TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1]));
+          
+          // Tự động chọn nhóm dựa trên giờ
+          int h = _reminderTime!.hour;
+          if (h >= 5 && h < 11) _selectedGroup = "Sáng";
+          else if (h >= 11 && h < 14) _selectedGroup = "Trưa";
+          else if (h >= 14 && h < 18) _selectedGroup = "Chiều";
+          else _selectedGroup = "Tối";
+        }
+      } catch (e) {
+        debugPrint("Lỗi parse giờ AI: $e");
+      }
+    }
+  }
 
   String _getDayName(int dayIndex) {
     switch (dayIndex) {

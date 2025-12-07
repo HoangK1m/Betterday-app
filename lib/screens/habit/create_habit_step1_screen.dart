@@ -8,12 +8,20 @@ class CreateHabitStep1Screen extends StatefulWidget {
   final String initialIcon;
   final int initialColorValue;
 
+  // [MỚI] Các tham số bổ sung từ AI
+  final String? aiQuote;
+  final String? aiTime;      // Dạng "HH:mm"
+  final int? aiTargetDays;
+
   const CreateHabitStep1Screen({
     super.key,
     this.initialTitle = '',
     this.initialSubtitle = '',
     this.initialIcon = '😊',
     this.initialColorValue = 0xFF2196F3,
+    this.aiQuote,
+    this.aiTime,
+    this.aiTargetDays,
   });
 
   @override
@@ -67,10 +75,8 @@ class _CreateHabitStep1ScreenState extends State<CreateHabitStep1Screen> {
     super.initState();
     _nameController = TextEditingController(text: widget.initialTitle);
     
-    // Nếu có subtitle truyền vào thì dùng, không thì random 1 câu
-    String initialQuote = widget.initialSubtitle.isNotEmpty 
-        ? widget.initialSubtitle 
-        : _quotes[Random().nextInt(_quotes.length)];
+    String initialQuote = widget.aiQuote ?? 
+        (widget.initialSubtitle.isNotEmpty ? widget.initialSubtitle : _quotes[Random().nextInt(_quotes.length)]);
         
     _quoteController = TextEditingController(text: initialQuote);
     _selectedIcon = widget.initialIcon;
@@ -117,6 +123,9 @@ class _CreateHabitStep1ScreenState extends State<CreateHabitStep1Screen> {
           subtitle: _quoteController.text.trim(),
           iconCode: finalIcon, 
           colorValue: _selectedColorValue,
+          // [MỚI] Truyền tiếp dữ liệu AI sang Step 2
+          suggestedTime: widget.aiTime,
+          suggestedTargetDays: widget.aiTargetDays,
         ),
       ),
     );

@@ -336,7 +336,14 @@ class _HabitStatisticsPageState extends State<HabitStatisticsPage> with SingleTi
               children: [
                 Text(habit.iconCode, style: const TextStyle(fontSize: 18)),
                 const SizedBox(width: 8),
-                Text(habit.title, style: const TextStyle(fontWeight: FontWeight.bold)),
+                Expanded( // [QUAN TRỌNG] Thêm Expanded ở đây
+                  child: Text(
+                    habit.title, 
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                    overflow: TextOverflow.ellipsis, // Cắt bớt nếu quá dài
+                    maxLines: 1,
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 8),

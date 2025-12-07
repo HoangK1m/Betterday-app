@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../../../services/habit_service.dart';
 import 'create_habit_step1_screen.dart';
 import '../admin/admin_template_manager.dart'; 
+import '../../services/ai_service.dart';
 
 class AddHabitScreen extends StatefulWidget {
   const AddHabitScreen({Key? key}) : super(key: key);
@@ -69,6 +70,219 @@ class _AddHabitScreenState extends State<AddHabitScreen> with TickerProviderStat
     );
   }
 
+  void _showAIGoalDialog() {
+    TextEditingController goalController = TextEditingController();
+    bool isGenerating = false;
+
+    showDialog(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setStateDialog) {
+          return AlertDialog(
+            title: Row(
+              children: const [
+                Icon(Icons.auto_awesome, color: Colors.purpleAccent),
+                SizedBox(width: 8),
+                Text("AI Gợi ý thói quen"),
+              ],
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text("Nhập mục tiêu của bạn (VD: Giảm cân, Học giỏi Toán, Ngủ sớm...)", 
+                    style: TextStyle(fontSize: 13, color: Colors.grey)),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: goalController,
+                  decoration: const InputDecoration(
+                    hintText: "Mục tiêu của bạn là gì?",
+                    border: OutlineInputBorder(),
+                  ),
+                  maxLines: 2,
+                ),
+                const SizedBox(height: 20),
+                if (isGenerating)
+                  const Column(
+                    children: [
+                      CircularProgressIndicator(color: Colors.purpleAccent),
+                      SizedBox(height: 10),
+                      Text("AI đang suy nghĩ...", style: TextStyle(color: Colors.purpleAccent)),
+                    ],
+                  ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: isGenerating ? null : () => Navigator.pop(context),
+                child: const Text("Hủy"),
+              ),
+              ElevatedButton.icon(
+                onPressed: isGenerating ? null : () async {
+                  if (goalController.text.trim().isEmpty) return;
+
+                  setStateDialog(() => isGenerating = true); // Bật loading
+
+                  // Gọi AI
+                  List<Map<String, dynamic>> suggestions = await AIService.instance.generateHabits(goalController.text);
+
+                  if (mounted) {
+                    Navigator.pop(context); // Đóng dialog nhập
+                    if (suggestions.isNotEmpty) {
+                      _showSuggestionsList(suggestions); // Hiện danh sách kết quả
+                    } else {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text("AI không phản hồi hoặc lỗi mạng. Thử lại nhé!")),
+                      );
+                    }
+                  }
+                },
+                icon: const Icon(Icons.send),
+                label: const Text("Gợi ý"),
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.purpleAccent, foregroundColor: Colors.white),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+  // Hàm điền dữ liệu vào form (Chuyển sang bước 1)
+  void _onAIHabitSelected(Map<String, dynamic> data) {
+    try {
+      // 1. Xử lý màu sắc an toàn (Tránh crash nếu AI trả về mã màu lạ)
+      int colorVal = 0xFF2196F3; // Màu mặc định (Xanh)
+      
+      if (data['color'] != null) {
+        try {
+          String hex = data['color'].toString().trim().replaceAll('#', '');
+          // Nếu chuỗi hex không hợp lệ (không phải ký tự 0-9, A-F), bỏ qua luôn
+          if (RegExp(r'^[0-9a-fA-F]+$').hasMatch(hex)) {
+             if (hex.startsWith('0x')) hex = hex.substring(2);
+             if (hex.length == 6) {
+               hex = "FF$hex"; // Thêm độ trong suốt nếu thiếu
+               colorVal = int.parse(hex, radix: 16);
+             } else if (hex.length == 8) {
+               colorVal = int.parse(hex, radix: 16);
+             }
+          }
+        } catch (e) {
+          debugPrint("⚠️ Lỗi parse màu từ AI: $e. Dùng màu mặc định.");
+          colorVal = 0xFF2196F3; // Reset về màu mặc định nếu lỗi
+        }
+      }
+
+      // 2. Xử lý số ngày mục tiêu an toàn
+      int? targetDays;
+      if (data['targetDays'] != null) {
+        // Chuyển đổi an toàn dù AI trả về String hay Int
+        targetDays = int.tryParse(data['targetDays'].toString());
+      }
+
+      // 3. Chuyển trang
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => CreateHabitStep1Screen(
+            initialTitle: data['title'] ?? '',
+            initialSubtitle: data['description'] ?? '',
+            initialIcon: data['icon'] ?? '🤖',
+            initialColorValue: colorVal,
+            aiQuote: data['quote'],
+            aiTime: data['time'],
+            aiTargetDays: targetDays,
+          ),
+        ),
+      );
+    } catch (e) {
+      debugPrint("❌ Lỗi nghiêm trọng khi chọn AI Habit: $e");
+      // Hiển thị thông báo để người dùng biết có lỗi
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Lỗi dữ liệu từ AI. Vui lòng thử lại mục tiêu khác.")),
+      );
+    }
+  }
+  // Hàm hiển thị danh sách kết quả trả về từ AI
+  void _showSuggestionsList(List<Map<String, dynamic>> suggestions) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      isScrollControlled: true, // Cho phép full chiều cao nếu cần
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (context) => Container(
+        padding: const EdgeInsets.all(20),
+        height: 500, // Tăng chiều cao để dễ nhìn
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text("AI khuyên bạn nên làm:", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 5),
+            const Text("Chọn 1 thói quen để thêm vào lịch trình", style: TextStyle(fontSize: 12, color: Colors.grey)),
+            const SizedBox(height: 15),
+            Expanded(
+              child: ListView.separated(
+                itemCount: suggestions.length,
+                separatorBuilder: (c, i) => const Divider(),
+                itemBuilder: (context, index) {
+                  final item = suggestions[index];
+                  return ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: CircleAvatar(
+                      backgroundColor: Colors.purple.shade50,
+                      child: Text(item['icon'] ?? '✨', style: const TextStyle(fontSize: 24)),
+                    ),
+                    title: Text(item['title'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold)),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(item['description'] ?? ''),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            if (item['time'] != null) 
+                              _buildTag(Icons.access_time, item['time']),
+                            const SizedBox(width: 8),
+                            if (item['targetDays'] != null) 
+                              _buildTag(Icons.calendar_month, "${item['targetDays']} ngày"),
+                          ],
+                        )
+                      ],
+                    ),
+                    trailing: IconButton(
+                        icon: const Icon(Icons.add_circle, color: Colors.blue, size: 32),
+                        onPressed: () {
+                          // 2. Đảo ngược thứ tự: Đóng Dialog trước -> Rồi mới chuyển trang
+                          Navigator.pop(context); 
+                          _onAIHabitSelected(item);
+                        },
+                      ),
+                      // Cũng cập nhật logic cho việc bấm vào cả dòng
+                      onTap: () {
+                        Navigator.pop(context);
+                        _onAIHabitSelected(item);
+                      },
+                    );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+  Widget _buildTag(IconData icon, String text) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(color: Colors.grey.shade100, borderRadius: BorderRadius.circular(4)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: Colors.grey),
+          const SizedBox(width: 4),
+          Text(text, style: const TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.bold)),
+        ],
+      ),
+    );
+  }
   @override
   Widget build(BuildContext context) {
     // SỬ DỤNG STREAM BUILDER ĐỂ TRÁNH LỖI XOAY VÒNG
@@ -108,6 +322,15 @@ class _AddHabitScreenState extends State<AddHabitScreen> with TickerProviderStat
               onPressed: () => Navigator.pop(context),
             ),
             actions: [
+              // [MỚI] NÚT AI Ở ĐÂY
+              Container(
+                margin: const EdgeInsets.only(right: 10),
+                child: IconButton(
+                  tooltip: "AI Gợi ý",
+                  icon: const Icon(Icons.auto_awesome, color: Colors.purpleAccent), // Icon lấp lánh
+                  onPressed: _showAIGoalDialog,
+                ),
+              ),
               if (_isAdmin)
                 IconButton(
                   tooltip: "Quản lý mẫu (Admin)",
