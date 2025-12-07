@@ -25,6 +25,9 @@ class _SettingsPageState extends State<SettingsPage> {
 
   void _handleLogout() async {
     await AuthService.instance.logout();
+    if (mounted) {
+       Navigator.of(context).popUntil((route) => route.isFirst);
+    }
   }
 
   @override

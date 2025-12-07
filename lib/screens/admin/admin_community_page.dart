@@ -30,8 +30,17 @@ class _AdminCommunityPageState extends State<AdminCommunityPage> with SingleTick
     "Hành trình vạn dặm bắt đầu từ một bước chân.",
     "Không bao giờ là quá muộn để bắt đầu.",
     "Kỷ luật là cầu nối giữa mục tiêu và thành tựu.",
+    "Mỗi ngày tốt hơn 1% là đủ.",
+    "Thành công là tập hợp của những nỗ lực nhỏ lặp lại mỗi ngày.",
+    "Đừng để ngày hôm qua chiếm quá nhiều thời gian của ngày hôm nay.",
     "Sức khỏe là vàng, thói quen tốt là chìa khóa.",
-    "Kiên trì là mẹ đẻ của thành công."
+    "Muốn đi nhanh hãy đi một mình, muốn đi xa hãy đi cùng nhau.",
+    "Kiên trì là mẹ đẻ của thành công.",
+    "Hãy tin rằng bạn có thể và bạn đã đi được nửa chặng đường.",
+    "Thất bại chỉ là cơ hội để bắt đầu lại một cách thông minh hơn.",
+    "Gieo thói quen, gặt tính cách.",
+    "Đừng chờ đợi cơ hội, hãy tạo ra nó.",
+    "Bạn không cần phải tuyệt vời để bắt đầu, nhưng bạn phải bắt đầu để trở nên tuyệt vời."
   ];
 
   final List<String> _sampleIcons = ['🏆', '🔥', '💧', '🏃', '📚', '🧘', '⏰', '💪', '🍎', '💤', '⭐', '🎯'];

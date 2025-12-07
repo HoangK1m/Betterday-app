@@ -111,13 +111,13 @@ class ChallengesTab extends StatelessWidget {
                                 children: [
                                   const Icon(Icons.people, size: 16, color: Colors.blue),
                                   const SizedBox(width: 4),
-                                  Text("$count tham gia", style: const TextStyle(color: Colors.blue, fontWeight: FontWeight.bold, fontSize: 12)),
+                                  Text("$count người tham gia", style: const TextStyle(color: Colors.blue, fontWeight: FontWeight.bold, fontSize: 12)),
                                   
                                   const SizedBox(width: 12),
                                   
                                   const Icon(Icons.check_circle, size: 16, color: Colors.green),
                                   const SizedBox(width: 4),
-                                  Text("$completedCount hoàn thành", style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold, fontSize: 12)),
+                                  Text("$completedCount đã hoàn thành", style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold, fontSize: 12)),
                                 ],
                               )
                             ],
@@ -133,7 +133,7 @@ class ChallengesTab extends StatelessWidget {
                         onPressed: isJoined ? null : () async {
                           await CommunityService.instance.joinChallenge(challengeId, data['habitData']);
                           if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Đã tham gia! Kiểm tra tab Thói quen.")));
+                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Đã tham gia! Vui lòng kiểm tra Thói quen.")));
                           }
                         },
                         style: ElevatedButton.styleFrom(

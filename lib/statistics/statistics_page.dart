@@ -286,58 +286,117 @@ class _StatisticsPageState extends State<StatisticsPage> with SingleTickerProvid
 
   Widget _buildWeeklyChart() {
     List<String> days = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
-    int maxY = 0;
-    _weeklyStats.forEach((k, v) { if (v > maxY) maxY = v; });
-    double topY = (maxY + 2).toDouble();
+    
+    // Tìm giá trị cao nhất trong tuần để set maxY cho đẹp
+    int maxVal = 0;
+    _weeklyStats.forEach((k, v) { 
+      if (v > maxVal) maxVal = v; 
+    });
+    
+    // Nếu maxVal = 0 thì set mặc định là 5 để biểu đồ không bị bẹp
+    // Cộng thêm 1 khoảng đệm (padding) phía trên để cột không chạm nóc
+    double maxY = (maxVal == 0 ? 5 : maxVal + 1).toDouble(); 
 
     return Padding(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(16, 24, 16, 10), // Thêm padding trên để thoáng
       child: BarChart(
         BarChartData(
-          maxY: topY,
+          maxY: maxY,
           barTouchData: BarTouchData(
             touchTooltipData: BarTouchTooltipData(
-              getTooltipColor: (_) => Colors.blueAccent, 
+              getTooltipColor: (_) => Colors.blueAccent,
+              tooltipRoundedRadius: 8,
+              tooltipPadding: const EdgeInsets.all(8),
+              tooltipMargin: 8,
+              getTooltipItem: (group, groupIndex, rod, rodIndex) {
+                return BarTooltipItem(
+                  '${days[group.x.toInt()]}\n',
+                  const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                  children: <TextSpan>[
+                    TextSpan(
+                      text: (rod.toY.toInt()).toString(),
+                      style: const TextStyle(
+                        color: Colors.yellow,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
           ),
           titlesData: FlTitlesData(
             show: true,
-            rightTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-            topTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
+            rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+            topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
             bottomTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
                 getTitlesWidget: (double value, TitleMeta meta) {
                   return Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Text(days[value.toInt()], style: const TextStyle(color: Colors.grey, fontSize: 12, fontWeight: FontWeight.bold)),
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      days[value.toInt()],
+                      style: TextStyle(
+                        color: Colors.grey[600],
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold
+                      ),
+                    ),
                   );
                 },
+                reservedSize: 30,
               ),
             ),
             leftTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
-                reservedSize: 28,
+                reservedSize: 30, // Tăng reservedSize để số không bị cắt
+                interval: 1, // [QUAN TRỌNG] Chỉ hiện số nguyên: 0, 1, 2...
                 getTitlesWidget: (value, meta) {
-                  if (value % 1 == 0) return Text(value.toInt().toString(), style: const TextStyle(color: Colors.grey, fontSize: 10));
+                  // Chỉ hiện số nguyên, bỏ các số lẻ .5
+                  if (value % 1 == 0) {
+                    return Text(
+                      value.toInt().toString(),
+                      style: const TextStyle(color: Colors.grey, fontSize: 11),
+                      textAlign: TextAlign.center,
+                    );
+                  }
                   return const SizedBox();
                 },
               ),
             ),
           ),
           borderData: FlBorderData(show: false),
-          gridData: FlGridData(show: true, drawVerticalLine: false),
+          gridData: FlGridData(
+            show: true,
+            drawVerticalLine: false,
+            horizontalInterval: 1, // Kẻ dòng ngang theo từng đơn vị số nguyên
+            getDrawingHorizontalLine: (value) => FlLine(
+              color: Colors.grey.shade200,
+              strokeWidth: 1,
+              dashArray: [5, 5], // Nét đứt cho đẹp
+            ),
+          ),
           barGroups: List.generate(7, (index) {
+            final yValue = (_weeklyStats[index] ?? 0).toDouble();
+            final isZero = yValue == 0;
+            
             return BarChartGroupData(
               x: index,
               barRods: [
                 BarChartRodData(
-                  toY: (_weeklyStats[index] ?? 0).toDouble(),
-                  color: (_weeklyStats[index] ?? 0) > 0 ? Colors.blue : Colors.grey.shade200,
-                  width: 16,
-                  borderRadius: BorderRadius.circular(4),
-                  backDrawRodData: BackgroundBarChartRodData(show: true, toY: topY, color: Colors.transparent),
+                  toY: yValue,
+                  // Nếu giá trị > 0 thì màu Xanh, nếu = 0 thì hiện 1 chút màu xám nhạt để user biết vị trí
+                  color: isZero ? Colors.transparent : const Color(0xFF2196F3),
+                  width: 18, // Cột to hơn chút
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
+                  backDrawRodData: BackgroundBarChartRodData(
+                    show: true,
+                    toY: maxY, 
+                    color: Colors.grey.shade50, // Màu nền cột mờ mờ phía sau
+                  ),
                 ),
               ],
             );

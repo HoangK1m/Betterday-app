@@ -574,7 +574,7 @@ class _FeedTabState extends State<FeedTab> {
                           margin: const EdgeInsets.only(top: 15),
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                           decoration: BoxDecoration(
-                            color: Colors.orange.shade50, // nền cam nhạt
+                            color: const Color.fromARGB(255, 255, 255, 255), 
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
                               color: Colors.orange.shade200, // viền cam nhạt hơn
@@ -601,7 +601,7 @@ class _FeedTabState extends State<FeedTab> {
                                   quote,
                                   style: TextStyle(
                                     fontStyle: FontStyle.italic,
-                                    color: const Color.fromARGB(221, 0, 0, 0),
+                                    color: const Color.fromARGB(255, 255, 0, 0),
                                     fontSize: 14,
                                     fontWeight: FontWeight.w500,
                                   ),
