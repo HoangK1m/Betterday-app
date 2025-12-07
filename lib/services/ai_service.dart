@@ -1,12 +1,13 @@
 import 'dart:convert';
 import 'package:google_generative_ai/google_generative_ai.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class AIService {
   static final AIService instance = AIService._internal();
   AIService._internal();
 
-  final String _apiKey = 'AIzaSyAT-pwSrjojv1Vqn3zRkYSStH0NIZ-UWhE'; 
+  final String _apiKey = dotenv.env['GEMINI_API_KEY'] ?? ''; 
 
   Future<List<Map<String, dynamic>>> generateHabits(String userGoal) async {
     try {
