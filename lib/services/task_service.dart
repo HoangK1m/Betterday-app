@@ -44,6 +44,15 @@ class TaskService {
         .snapshots()
         .map((snapshot) => snapshot.docs.map((doc) => TaskModel.fromMap(doc.data(), doc.id)).toList());
   }
+  Stream<List<TaskModel>> getTasksStream() {
+    if (currentUserId.isEmpty) return Stream.value([]);
+    return _firestore
+        .collection('tasks')
+        .where('userId', isEqualTo: currentUserId)
+        .orderBy('createdAt', descending: true)
+        .snapshots()
+        .map((snapshot) => snapshot.docs.map((doc) => TaskModel.fromMap(doc.data(), doc.id)).toList());
+  }
 
   Future<void> addTask({
     required String title,

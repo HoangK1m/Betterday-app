@@ -6,12 +6,14 @@ import 'advanced_date_picker.dart';
 class AddTaskSheet extends StatefulWidget {
   final String quadrant;
   final TaskModel? taskToEdit;
+  final DateTime? initialDate; // [MỚI] Nhận ngày mặc định từ bên ngoài
   final Function(String title, int priority, DateTime? date, bool hasTime, String reminder, String repeat) onSave;
 
   const AddTaskSheet({
     super.key,
     required this.quadrant,
     this.taskToEdit,
+    this.initialDate, // [MỚI]
     required this.onSave,
   });
 
@@ -42,11 +44,24 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
       _repeat = t.repeat;
     } else {
       _selectedPriority = _getDefaultPriority(widget.quadrant);
+      // [LOGIC MỚI] Sử dụng ngày truyền vào (ví dụ Hôm nay) nếu có
+      if (widget.initialDate != null) {
+        _selectedDate = widget.initialDate;
+      }
     }
 
     Future.delayed(const Duration(milliseconds: 300), () {
       if (mounted) _focusNode.requestFocus();
     });
+  }
+
+  // Kiểm tra xem ngày đang chọn có phải hôm nay không
+  bool get _isDateToday {
+    if (_selectedDate == null) return false;
+    final now = DateTime.now();
+    return _selectedDate!.year == now.year && 
+           _selectedDate!.month == now.month && 
+           _selectedDate!.day == now.day;
   }
 
   int _getDefaultPriority(String quad) {
@@ -100,6 +115,9 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
 
   @override
   Widget build(BuildContext context) {
+    // Chỉ hiện chip ở trên nếu NGÀY KHÔNG PHẢI HÔM NAY hoặc CÓ GIỜ (để tránh lặp lại thông tin với nút bên dưới)
+    bool showTopChip = _selectedDate != null && (!_isDateToday || _hasTime);
+
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: Container(
@@ -112,7 +130,7 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (_selectedDate != null)
+            if (showTopChip)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8.0),
                 child: Chip(
@@ -148,14 +166,31 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
 
             Row(
               children: [
-                IconButton(
-                  icon: Icon(Icons.calendar_month_outlined, color: _selectedDate != null ? Colors.blue : Colors.grey),
-                  onPressed: _openAdvancedPicker,
+                // [NÚT LỊCH - THAY ĐỔI GIAO DIỆN THEO TRẠNG THÁI]
+                InkWell(
+                  onTap: _openAdvancedPicker,
+                  borderRadius: BorderRadius.circular(5),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    // Nếu là Hôm nay -> Hiện style xanh, ngược lại icon xám
+                    child: _isDateToday 
+                      ? Row(
+                          children: const [
+                            Icon(Icons.calendar_today, color: Colors.blue, size: 20),
+                            SizedBox(width: 6),
+                            Text("Hôm nay", style: TextStyle(color: Colors.blue, fontWeight: FontWeight.bold)),
+                          ],
+                        )
+                      : Icon(Icons.calendar_today_outlined, color: Colors.grey, size: 24),
+                  ),
                 ),
                 
+                const SizedBox(width: 10),
+
+                // NÚT CỜ ƯU TIÊN
                 PopupMenuButton<int>(
                   tooltip: "Độ ưu tiên",
-                  offset: const Offset(0, -150), // Đẩy menu lên trên nút bấm
+                  offset: const Offset(0, -150),
                   icon: Icon(
                     _selectedPriority == 0 ? Icons.flag_outlined : Icons.flag,
                     color: _getPriorityColor(_selectedPriority),
