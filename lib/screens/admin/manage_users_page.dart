@@ -121,6 +121,7 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
         actions: [
           PopupMenuButton<dynamic>(
             icon: const Icon(Icons.filter_list, color: Colors.blue),
+            offset: const Offset(0, 50),
             onSelected: (result) {
               if (result is SortType) {
                 setState(() => _currentSort = result);

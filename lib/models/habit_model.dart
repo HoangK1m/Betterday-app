@@ -22,6 +22,8 @@ class Habit {
   final int repeatInterval;
   final bool isImportant; 
   final bool isUrgent;
+  final int? reminderHour;
+  final int? reminderMinute;
 
   Habit({
     required this.id,
@@ -44,6 +46,8 @@ class Habit {
     this.repeatInterval = 1,
     this.isImportant = false,
     this.isUrgent = false,
+    this.reminderHour,   // [MỚI]
+    this.reminderMinute,
   });
 
   Color get color => Color(colorValue);
@@ -58,6 +62,14 @@ class Habit {
 
   // Helper: Tổng số lần hoàn thành
   int get totalCompleted => completedDates.length;
+
+  // Helper lấy TimeOfDay để hiển thị lên UI
+  TimeOfDay? get reminderTime {
+    if (reminderHour != null && reminderMinute != null) {
+      return TimeOfDay(hour: reminderHour!, minute: reminderMinute!);
+    }
+    return null;
+  }
 
   factory Habit.fromMap(Map<String, dynamic> data, String documentId) {
     return Habit(
@@ -85,6 +97,8 @@ class Habit {
       repeatInterval: data['repeatInterval'] ?? 1,
       isImportant: data['isImportant'] ?? false,
       isUrgent: data['isUrgent'] ?? false,
+      reminderHour: data['reminderHour'],
+      reminderMinute: data['reminderMinute'],
     );
   }
 
@@ -109,6 +123,8 @@ class Habit {
       'repeatInterval': repeatInterval,
       'isImportant': isImportant,
       'isUrgent': isUrgent,
+      'reminderHour': reminderHour,
+      'reminderMinute': reminderMinute,
     };
   }
 }

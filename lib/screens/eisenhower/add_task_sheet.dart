@@ -190,7 +190,7 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
                 // NÚT CỜ ƯU TIÊN
                 PopupMenuButton<int>(
                   tooltip: "Độ ưu tiên",
-                  offset: const Offset(0, -150),
+                  offset: const Offset(0, -200),
                   icon: Icon(
                     _selectedPriority == 0 ? Icons.flag_outlined : Icons.flag,
                     color: _getPriorityColor(_selectedPriority),

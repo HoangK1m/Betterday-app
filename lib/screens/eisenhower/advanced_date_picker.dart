@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../services/notification_service.dart'; // [IMPORT]
+import 'package:permission_handler/permission_handler.dart';
 
 class AdvancedDatePicker extends StatefulWidget {
   final DateTime? initialDate;
@@ -24,6 +26,16 @@ class _AdvancedDatePickerState extends State<AdvancedDatePicker> {
   TimeOfDay? _selectedTime;
   String _reminder = "Đúng giờ";
 
+  // Danh sách tùy chọn cố định
+  final Map<String, Duration> _reminderOptions = {
+    "Không đặt": Duration.zero,
+    "Đúng giờ": Duration.zero,
+    "Trước 5 phút": const Duration(minutes: 5),
+    "Trước 15 phút": const Duration(minutes: 15),
+    "Trước 1 tiếng": const Duration(hours: 1),
+    "Trước 1 ngày": const Duration(days: 1),
+  };
+
   @override
   void initState() {
     super.initState();
@@ -44,6 +56,120 @@ class _AdvancedDatePickerState extends State<AdvancedDatePicker> {
     if (picked != null) setState(() => _selectedTime = picked);
   }
 
+  Future<void> _checkPermissionAndSetReminder(String key) async {
+    if (key == "Không đặt" || key == "Không") {
+      setState(() => _reminder = key);
+      Navigator.pop(context);
+      return;
+    }
+
+    final status = await NotificationService.instance.checkPermissionStatus();
+    
+    if (status.isGranted) {
+      setState(() => _reminder = key);
+      if (mounted) Navigator.pop(context);
+    } else {
+      // Nếu chưa có quyền, hỏi ngay
+      if (mounted) {
+        showDialog(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text("Cần quyền thông báo"),
+            content: const Text("Để tính năng nhắc nhở hoạt động, bạn cần cấp quyền thông báo."),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text("Hủy")),
+              ElevatedButton(
+                onPressed: () async {
+                  Navigator.pop(ctx); // Đóng dialog hỏi quyền
+                  await NotificationService.instance.requestPermission();
+                  // Sau khi xin xong, nếu được cấp thì set giá trị
+                  final newStatus = await NotificationService.instance.checkPermissionStatus();
+                  if (newStatus.isGranted && mounted) {
+                    setState(() => _reminder = key);
+                    Navigator.pop(context); // Đóng bottom sheet
+                  }
+                },
+                child: const Text("Cấp quyền"),
+              )
+            ],
+          ),
+        );
+      }
+    }
+  }
+  // [SỬA] Đã kết nối hàm này với UI
+  void _showReminderPicker() {
+    showModalBottomSheet(
+      context: context,
+      builder: (context) {
+        return Container(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text("Chọn thời gian nhắc", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 10),
+              // Render các tùy chọn cố định
+              ..._reminderOptions.keys.map((key) => ListTile(
+                title: Text(key),
+                trailing: _reminder == key ? const Icon(Icons.check, color: Colors.blue) : null,
+                onTap: () {
+                  _checkPermissionAndSetReminder(key);
+                },
+              )).toList(),
+              const Divider(),
+              // Tùy chọn Tùy chỉnh
+              ListTile(
+                title: const Text("Tùy chỉnh..."),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () {
+                   Navigator.pop(context);
+                   _showCustomReminderDialog();
+                },
+              )
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  // [MỚI] Dialog nhập số phút tùy chỉnh
+  void _showCustomReminderDialog() {
+    TextEditingController customController = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text("Nhắc trước bao lâu?"),
+        content: TextField(
+          controller: customController,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(
+            hintText: "Nhập số phút (VD: 30)",
+            suffixText: "phút",
+            border: OutlineInputBorder()
+          ),
+          autofocus: true,
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text("Hủy")),
+          ElevatedButton(
+            onPressed: () {
+              int? minutes = int.tryParse(customController.text);
+              if (minutes != null && minutes > 0) {
+                setState(() {
+                  _reminder = "Trước $minutes phút"; // Lưu format này để TaskService parse
+                });
+                Navigator.pop(context);
+              }
+            },
+            child: const Text("Lưu"),
+          )
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     DateTime finalDateTime = DateTime(
@@ -59,17 +185,13 @@ class _AdvancedDatePickerState extends State<AdvancedDatePicker> {
       ),
       child: Column(
         children: [
-          // 1. HEADER
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
-                
-                // [ĐÃ SỬA] Chỉ còn 1 tab "Ngày"
-                _buildTab("Ngày", true),
-                
+                const Text("Chọn Ngày & Giờ", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 IconButton(
                   icon: const Icon(Icons.check, color: Colors.blue), 
                   onPressed: () {
@@ -80,10 +202,7 @@ class _AdvancedDatePickerState extends State<AdvancedDatePicker> {
               ],
             ),
           ),
-          
           const Divider(height: 1),
-
-          // 2. LỊCH
           Expanded(
             child: SingleChildScrollView(
               child: Column(
@@ -94,10 +213,7 @@ class _AdvancedDatePickerState extends State<AdvancedDatePicker> {
                     lastDate: DateTime.now().add(const Duration(days: 3650)),
                     onDateChanged: (date) => setState(() => _selectedDate = date),
                   ),
-                  
                   const Divider(),
-
-                  // 3. TÙY CHỌN
                   _buildOptionRow(
                     icon: Icons.access_time, 
                     label: "Thời gian", 
@@ -108,19 +224,18 @@ class _AdvancedDatePickerState extends State<AdvancedDatePicker> {
                     onTap: _pickTime,
                     onClear: () => setState(() => _selectedTime = null),
                   ),
+                  // [QUAN TRỌNG] Đã gọi _showReminderPicker
                   _buildOptionRow(
                     icon: Icons.alarm, 
                     label: "Lời nhắc", 
                     value: _reminder, 
                     isActive: true, 
-                    onTap: () { /* TODO: Notification logic */ },
+                    onTap: _showReminderPicker, 
                   ),
                 ],
               ),
             ),
           ),
-
-          // 4. FOOTER (RESET)
           Padding(
             padding: const EdgeInsets.all(16.0),
             child: TextButton(
@@ -138,20 +253,8 @@ class _AdvancedDatePickerState extends State<AdvancedDatePicker> {
       ),
     );
   }
-
-  Widget _buildTab(String text, bool isSelected) {
-    return Column(
-      children: [
-        Text(text, style: TextStyle(
-          color: isSelected ? Colors.blue : Colors.grey, 
-          fontWeight: FontWeight.bold, fontSize: 16)
-        ),
-        if (isSelected) 
-          Container(margin: const EdgeInsets.only(top: 4), width: 40, height: 3, color: Colors.blue)
-      ],
-    );
-  }
-
+  
+  // (Giữ nguyên hàm _buildOptionRow)
   Widget _buildOptionRow({
     required IconData icon, 
     required String label, 

@@ -230,7 +230,55 @@ class _HabitPageState extends State<HabitPage> {
       },
     );
   }
-
+  void _confirmCleanup() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.cleaning_services, color: Colors.red),
+            SizedBox(width: 8),
+            Text("Dọn dẹp thói quen"),
+          ],
+        ),
+        content: const Text(
+          "Hành động này sẽ XÓA VĨNH VIỄN các thói quen:\n\n"
+          "1. Đã hoàn thành đủ mục tiêu (Target).\n"
+          "2. Đã kết thúc từ những ngày trước.\n\n"
+          "Lưu ý: Những thói quen vừa hoàn thành HÔM NAY sẽ được giữ lại.",
+          style: TextStyle(fontSize: 15),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text("Hủy")),
+          ElevatedButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              
+              // Hiện loading nhẹ
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Đang quét và dọn dẹp...")));
+              
+              // Gọi hàm Service mới
+              int count = await HabitService.instance.cleanupFinishedHabits();
+              
+              if (mounted) {
+                if (count > 0) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text("Đã xóa $count thói quen cũ đã hoàn thành!"), backgroundColor: Colors.green),
+                  );
+                } else {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text("Không có thói quen cũ nào cần xóa."), backgroundColor: Colors.blue),
+                  );
+                }
+              }
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            child: const Text("Dọn dẹp ngay", style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+  }
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -246,6 +294,11 @@ class _HabitPageState extends State<HabitPage> {
             onPressed: () {
               Navigator.push(context, MaterialPageRoute(builder: (context) => const HabitStatisticsPage()));
             },
+          ),
+          IconButton(
+            icon: const Icon(Icons.cleaning_services_outlined, color: Colors.redAccent),
+            tooltip: "Dọn thói quen cũ",
+            onPressed: _confirmCleanup,
           ),
           IconButton(
             tooltip: "Về hôm nay",

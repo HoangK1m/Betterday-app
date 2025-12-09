@@ -4,6 +4,7 @@ import '../models/habit_model.dart';
 import 'user_service.dart';
 import 'package:flutter/material.dart';
 import 'community_service.dart';
+import 'notification_service.dart';
 
 class HabitService {
   // Singleton pattern: Chỉ tạo 1 instance duy nhất trong toàn app
@@ -124,6 +125,7 @@ class HabitService {
     String targetDetails = '',
     bool isImportant = false,
     bool isUrgent = false,
+    TimeOfDay? reminderTime,
   }) async {
     if (_currentUserId.isEmpty) return;
 
@@ -144,9 +146,60 @@ class HabitService {
       'repeatInterval': repeatInterval,
       'isImportant': isImportant,
       'isUrgent': isUrgent,
+      'reminderHour': reminderTime?.hour,
+      'reminderMinute': reminderTime?.minute,
     };
 
-    await _firestore.collection('habits').add(newHabit);
+    DocumentReference docRef = await _firestore.collection('habits').add(newHabit);
+    // [LÊN LỊCH THÔNG BÁO]
+    if (reminderTime != null) {
+       await _scheduleNotificationForHabit(
+         habitId: docRef.id,
+         title: title,
+         reminderTime: reminderTime,
+         frequency: frequency,
+         repeatInterval: repeatInterval,
+         startDate: startDate
+       );
+    }
+  }
+
+  // Hàm phụ trợ để định tuyến cách đặt lịch
+  Future<void> _scheduleNotificationForHabit({
+    required String habitId,
+    required String title,
+    required TimeOfDay reminderTime,
+    required List<int> frequency,
+    required int repeatInterval,
+    required DateTime startDate,
+  }) async {
+    // A. Nếu là Interval (> 1 ngày) -> Tính ngày tiếp theo và đặt One-shot
+    if (repeatInterval > 1) {
+      DateTime now = DateTime.now();
+      DateTime nextDate = DateTime(startDate.year, startDate.month, startDate.day, reminderTime.hour, reminderTime.minute);
+      
+      // Tìm ngày hợp lệ tiếp theo trong tương lai
+      while (nextDate.isBefore(now)) {
+        nextDate = nextDate.add(Duration(days: repeatInterval));
+      }
+      
+      await NotificationService.instance.scheduleOneShot(
+        habitId: habitId, 
+        title: "Thói quen: $title", 
+        date: nextDate
+      );
+    } 
+    // B. Nếu là Hàng ngày hoặc Chọn thứ (Frequency)
+    else {
+      // Nếu chọn full tuần (1-7) -> Gửi list full
+      // Nếu chọn lẻ (2,4,6) -> Gửi list lẻ
+      await NotificationService.instance.scheduleWeeklyHabit(
+        habitId: habitId,
+        title: "Thói quen: $title",
+        time: reminderTime,
+        weekdays: frequency
+      );
+    }
   }
 
   // 3. CHECK-IN / UN-CHECK (LOGIC MỚI: Check theo ngày cụ thể)
@@ -154,6 +207,7 @@ class HabitService {
     final docRef = _firestore.collection('habits').doc(habit.id);
     DateTime dateOnly = DateTime(date.year, date.month, date.day);
     Timestamp timestamp = Timestamp.fromDate(dateOnly);
+    bool isToday = DateUtils.isSameDay(date, DateTime.now());
 
     if (habit.isCompletedOnDate(dateOnly)) {
       // UN-CHECK: Trừ điểm
@@ -161,12 +215,65 @@ class HabitService {
         'completedDates': FieldValue.arrayRemove([timestamp]),
       });
       await UserService().updatePoints(_currentUserId, -1);
+
+      // [LOGIC THÔNG BÁO] Nếu bỏ check hôm nay -> Bật lại thông báo hôm nay (nếu còn hạn)
+      if (isToday && habit.reminderTime != null) {
+        // Gọi lại hàm schedule để nó đặt lại lịch cho các ngày (bao gồm hôm nay nếu chưa qua giờ)
+        await _scheduleNotificationForHabit(
+          habitId: habit.id,
+          title: habit.title,
+          reminderTime: habit.reminderTime!,
+          frequency: habit.frequency,
+          repeatInterval: habit.repeatInterval,
+          startDate: habit.startDate
+        );
+      }
     } else {
       // CHECK-IN: Cộng điểm
       await docRef.update({
         'completedDates': FieldValue.arrayUnion([timestamp]),
       });
       await UserService().updatePoints(_currentUserId, 1);
+
+      // [LOGIC] Nếu xong hôm nay -> HỦY thông báo của RIÊNG HÔM NAY
+      if (isToday && habit.reminderTime != null) {
+        // Nếu là Interval > 1, hủy ID gốc
+        if (habit.repeatInterval > 1) {
+           await NotificationService.instance.cancelNotification(habit.id.hashCode);
+           
+           // (Nâng cao) Tính ngày lặp tiếp theo và đặt lịch mới luôn cho tương lai
+           // DateTime nextRun = DateTime.now().add(Duration(days: habit.repeatInterval));
+           // ... gọi scheduleOneShot(nextRun)
+        } else {
+           // Nếu là Weekly/Daily: Chỉ hủy thông báo của Thứ hôm nay
+           // Các thứ khác trong tuần vẫn giữ nguyên
+           // Nhưng vì thư viện zonedSchedule lặp lại, ta không thể "tắt 1 ngày" trong chuỗi lặp.
+           // => Cách tốt nhất: Hủy toàn bộ, sau đó đặt lại lịch NHƯNG bỏ qua hôm nay? KHÓ.
+           
+           // => GIẢI PHÁP THỰC TẾ: Hủy ID của thứ hôm nay.
+           // Vì ta dùng ID = hash(habitId + weekday), nên ta chỉ cần hủy đúng ID đó.
+           // zonedSchedule của ngày hôm nay sẽ bị mất, nhưng tuần sau nó có tự tạo lại không?
+           // KHÔNG. Nếu cancel zonedSchedule, nó mất vĩnh viễn.
+           
+           // => VẬY NÊN: Ta Hủy cái cũ, và đặt lại cái mới bắt đầu từ TUẦN SAU (cho riêng thứ này)
+           // Tuy nhiên, logic này phức tạp.
+           
+           // => GIẢI PHÁP ĐƠN GIẢN NHẤT MÀ HIỆU QUẢ:
+           // Hủy thông báo hôm nay.
+           // Khi User mở app vào ngày mai (hoặc lần tới), App sẽ tự đồng bộ lại (cần thêm logic sync ở Main).
+           // HOẶC: Chấp nhận hủy luôn lịch của Thứ này.
+           // Khi User Un-check, ta lại gọi `_scheduleNotificationForHabit` để khôi phục.
+           
+           // Code thực hiện: Hủy thông báo của thứ hôm nay
+           // (Lưu ý: Việc này sẽ hủy luôn lịch lặp của Thứ này cho các tuần sau.
+           // Nhưng thói quen tốt là User vào App mỗi ngày, nên ta có thể check lại lịch sau)
+           // Tạm thời: Hủy hết cho đỡ phiền hôm nay.
+           await NotificationService.instance.cancelNotificationForHabit(habit.id);
+           
+           // Sau đó đặt lại lịch NHƯNG loại bỏ ngày hôm nay ra khỏi danh sách (Hack)
+           // Thôi, cách an toàn nhất: Cứ hủy. Ngày mai User vào App, ta sẽ check và đặt lại (Cần thêm logic ở MainScreen).
+        }
+      }
 
       // [LOGIC MỚI - ĐÃ SỬA]
       int newTotal = habit.totalCompleted + 1;
@@ -188,6 +295,7 @@ class HabitService {
   // 4. XÓA THÓI QUEN
   Future<void> deleteHabit(String habitId) async {
     await _firestore.collection('habits').doc(habitId).delete();
+    await NotificationService.instance.cancelNotification(habitId.hashCode);
   }
 
   // ==========================================================
@@ -337,5 +445,69 @@ class HabitService {
     await _firestore.collection('app_configs').doc('categories').update({
       'list': newCategories,
     });
+  }
+  Future<void> rescheduleHabitNotification(Habit habit) async {
+    if (habit.reminderTime == null) return;
+    
+    await _scheduleNotificationForHabit(
+      habitId: habit.id,
+      title: habit.title,
+      reminderTime: habit.reminderTime!,
+      frequency: habit.frequency,
+      repeatInterval: habit.repeatInterval,
+      startDate: habit.startDate
+    );
+  }
+  Future<int> cleanupFinishedHabits() async {
+    if (_currentUserId.isEmpty) return 0;
+    
+    int deletedCount = 0;
+    DateTime now = DateTime.now();
+    DateTime todayMidnight = DateTime(now.year, now.month, now.day);
+
+    try {
+      // 1. Lấy tất cả thói quen
+      final snapshot = await _firestore.collection('habits').where('userId', isEqualTo: _currentUserId).get();
+      final batch = _firestore.batch();
+
+      for (var doc in snapshot.docs) {
+        Habit habit = Habit.fromMap(doc.data(), doc.id);
+
+        // ĐIỀU KIỆN 1: Phải là thói quen có mục tiêu (targetDays > 0)
+        if (habit.targetDays > 0) {
+          // ĐIỀU KIỆN 2: Đã hoàn thành đủ số ngày
+          if (habit.completedDates.length >= habit.targetDays) {
+            
+            // Tìm ngày check-in cuối cùng
+            if (habit.completedDates.isNotEmpty) {
+              // Sắp xếp để lấy ngày lớn nhất
+              List<DateTime> sortedDates = List.from(habit.completedDates);
+              sortedDates.sort((a, b) => b.compareTo(a)); // Giảm dần
+              DateTime lastCheckIn = sortedDates.first;
+              DateTime lastCheckInDateOnly = DateTime(lastCheckIn.year, lastCheckIn.month, lastCheckIn.day);
+
+              // ĐIỀU KIỆN 3: Lần cuối check-in phải là TRƯỚC HÔM NAY
+              // (Nghĩa là thói quen xong từ hôm qua, hôm kia... Hôm nay xong thì giữ lại để ngắm)
+              if (lastCheckInDateOnly.isBefore(todayMidnight)) {
+                // Thỏa mãn tất cả -> Xóa
+                batch.delete(doc.reference);
+                
+                // Hủy luôn thông báo của nó (nếu còn sót)
+                NotificationService.instance.cancelNotificationForHabit(habit.id);
+                deletedCount++;
+              }
+            }
+          }
+        }
+      }
+
+      if (deletedCount > 0) {
+        await batch.commit();
+      }
+    } catch (e) {
+      debugPrint("Lỗi dọn dẹp thói quen cũ: $e");
+    }
+    
+    return deletedCount;
   }
 }

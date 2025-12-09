@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:intl/intl.dart';
 import '../../../services/habit_service.dart';
-
+import '../../../services/notification_service.dart';
+import 'package:permission_handler/permission_handler.dart';
 class CreateHabitStep2Screen extends StatefulWidget {
   final String title;
   final String subtitle;
@@ -165,11 +166,44 @@ class _CreateHabitStep2ScreenState extends State<CreateHabitStep2Screen> {
 
   // [MỚI] Hàm chọn giờ
   Future<void> _pickTime() async {
+    // 1. Kiểm tra quyền trước
+    final status = await NotificationService.instance.checkPermissionStatus();
+    
+    if (!status.isGranted) {
+      if (!mounted) return; // [SỬA] Check mounted trước khi showDialog
+
+      await showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text("Bật thông báo?"),
+          content: const Text("Để nhận lời nhắc thói quen, bạn cần cấp quyền thông báo."),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text("Để sau")),
+            ElevatedButton(onPressed: () async {
+              Navigator.pop(ctx, false); // Đóng dialog trước
+              await NotificationService.instance.requestPermission();
+              // Check lại
+              final newStatus = await NotificationService.instance.checkPermissionStatus();
+              // [SỬA] Trả về true nếu user đã cấp quyền
+              if (newStatus.isGranted && mounted) {
+                 // Ở đây không cần pop nữa vì dialog đã đóng ở trên rồi
+                 // Chỉ cần set flag để biết là đã có quyền
+              }
+            }, child: const Text("Cấp quyền"))
+          ],
+        )
+      ) ?? false;
+    }
+
+    if (!mounted) return; // [SỬA] Check mounted
+
+    // 2. Hiện TimePicker
     final TimeOfDay? picked = await showTimePicker(
       context: context,
       initialTime: TimeOfDay.now(),
     );
-    if (picked != null) {
+    
+    if (picked != null && mounted) {
       setState(() {
         _reminderTime = picked;
       });
@@ -447,6 +481,7 @@ class _CreateHabitStep2ScreenState extends State<CreateHabitStep2Screen> {
                     targetDetails: _targetDetailController.text,
                     // Lưu ý: Hiện tại chưa lưu _reminderTime vào Firebase do Model chưa có
                     // Bạn có thể mở rộng Model sau nếu cần tính năng thông báo
+                    reminderTime: _reminderTime,
                   );
 
                   if (context.mounted) {

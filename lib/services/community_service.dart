@@ -149,25 +149,30 @@ class CommunityService {
   
   // 9. TỰ ĐỘNG POST (Gọi từ các service khác)
   Future<void> autoPostLevelUp(int newLevel) async {
-    // Chỉ đăng khi chia hết cho 5 (Level 5, 10, 15...)
-    if (newLevel % 5 == 0) {
+    // [LOGIC MỚI] Chỉ tạo bài nháp khi đạt Cấp độ 7 trở lên (Mỗi cấp đều tạo)
+    if (newLevel >= 7) {
       await createPost(
         content: "Vừa đạt Level $newLevel! Một cột mốc đáng nhớ. 🚀",
         type: 'level_up',
-        status: 'published' // Đăng ngay không cần duyệt
+        // [SỬA] Chuyển thành 'draft' để vào Kho chia sẻ thay vì đăng ngay
+        status: 'draft', 
       );
     }
   }
   Future<void> autoPostChallengeComplete(String challengeTitle, String quote, int targetDays) async {
-    await createPost(
-      // VD: Đã hoàn thành xuất sắc thử thách 9 ngày...
-      content: "Đã hoàn thành xuất sắc thử thách $targetDays ngày: '$challengeTitle'! 🎉", 
-      type: 'challenge_complete', // Dùng type này để hiện Icon Cúp/Tên lửa
-      quote: quote,
-      status: 'draft', // Lưu vào kho nháp
-    );
+    // [LOGIC MỚI] Chỉ tạo bài nháp nếu thói quen kéo dài TRÊN 21 ngày
+    if (targetDays > 21) {
+      await createPost(
+        // VD: Đã hoàn thành xuất sắc thử thách 30 ngày...
+        content: "Đã hoàn thành xuất sắc thử thách $targetDays ngày: '$challengeTitle'! 🎉", 
+        type: 'challenge_complete', 
+        quote: quote,
+        status: 'draft', // Lưu vào kho nháp
+      );
+    }
     
-    // Tăng số người hoàn thành trong database
+    // Vẫn luôn tăng số đếm người hoàn thành trong Database (để thống kê cho Admin/User xem)
+    // Việc này độc lập với việc có tạo bài share hay không
     await incrementChallengeCompletion(challengeTitle);
   }
   // [MỚI] Hàm cập nhật số người hoàn thành thử thách

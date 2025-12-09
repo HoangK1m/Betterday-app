@@ -14,6 +14,9 @@ android {
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
+
+        // Kotlin cần dấu "="
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
@@ -44,4 +47,10 @@ android {
 
 flutter {
     source = "../.."
+}
+dependencies {
+    // Thêm dòng này vào:
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
+
+    // ... các dòng implementation khác giữ nguyên ...
 }

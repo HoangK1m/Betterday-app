@@ -467,31 +467,35 @@ class _TodayPageState extends State<TodayPage> {
             onPressed: _showTimeQuoteDialog,
           ),
           
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert, color: Colors.black54),
-            onSelected: (value) {
-              if (value == 'hide') {
-                setState(() => _hideCompleted = !_hideCompleted);
-              } else if (value == 'select') {
-                _toggleSelectionMode();
-              }
-            },
-            itemBuilder: (context) => [
-              PopupMenuItem(
-                value: 'hide',
-                child: Row(
-                  children: [
-                    Icon(_hideCompleted ? Icons.visibility_off : Icons.visibility, color: Colors.black54),
-                    const SizedBox(width: 10),
-                    Text(_hideCompleted ? "Hiện đã xong" : "Ẩn đã xong"),
-                  ],
+          Padding(
+            padding: const EdgeInsets.only(right: 12.0),
+            child: PopupMenuButton<String>(
+              icon: const Icon(Icons.more_vert, color: Colors.black54),
+              offset: const Offset(0, 50), 
+              onSelected: (value) {
+                if (value == 'hide') {
+                  setState(() => _hideCompleted = !_hideCompleted);
+                } else if (value == 'select') {
+                  _toggleSelectionMode();
+                }
+              },
+              itemBuilder: (context) => [
+                PopupMenuItem(
+                  value: 'hide',
+                  child: Row(
+                    children: [
+                      Icon(_hideCompleted ? Icons.visibility_off : Icons.visibility, color: Colors.black54),
+                      const SizedBox(width: 10),
+                      Text(_hideCompleted ? "Hiện đã xong" : "Ẩn đã xong"),
+                    ],
+                  ),
                 ),
-              ),
-              const PopupMenuItem(
-                value: 'select',
-                child: Row(children: [Icon(Icons.check_circle_outline, color: Colors.black54), SizedBox(width: 10), Text("Chọn nhiều")]),
-              ),
-            ],
+                const PopupMenuItem(
+                  value: 'select',
+                  child: Row(children: [Icon(Icons.check_circle_outline, color: Colors.black54), SizedBox(width: 10), Text("Chọn nhiều")]),
+                ),
+              ],
+            ),
           ),
         ],
       );
