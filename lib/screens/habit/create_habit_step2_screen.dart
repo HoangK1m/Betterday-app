@@ -43,7 +43,7 @@ class _CreateHabitStep2ScreenState extends State<CreateHabitStep2Screen> {
 
   // [MỚI] Biến lưu giờ nhắc nhở
   TimeOfDay? _reminderTime;
-
+  bool _isSaving = false;
   @override
   void initState() {
     super.initState();
@@ -464,7 +464,8 @@ class _CreateHabitStep2ScreenState extends State<CreateHabitStep2Screen> {
               width: double.infinity,
               height: 55,
               child: ElevatedButton(
-                onPressed: () async {
+                onPressed: _isSaving ? null : () async {
+                  setState(() => _isSaving = true);
                   List<int> finalFrequency = _isDailyMode ? _selectedWeekdays : [];
                   int finalInterval = _isDailyMode ? 1 : _intervalValue;
                   

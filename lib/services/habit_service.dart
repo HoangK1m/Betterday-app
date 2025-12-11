@@ -297,7 +297,19 @@ class HabitService {
     await _firestore.collection('habits').doc(habitId).delete();
     await NotificationService.instance.cancelNotification(habitId.hashCode);
   }
+  Future<void> deleteMultipleHabits(List<String> habitIds) async {
+    final batch = _firestore.batch();
+    for (String id in habitIds) {
+      batch.delete(_firestore.collection('habits').doc(id));
+    }
+    // Cam kết xóa trên DB trước (nhanh)
+    await batch.commit();
 
+    // Sau đó chạy ngầm hủy thông báo (không cần chờ)
+    for (String id in habitIds) {
+      NotificationService.instance.cancelNotificationForHabit(id);
+    }
+  }
   // ==========================================================
   // PHẦN 2: DỮ LIỆU MẪU (BỘ SƯU TẬP CHO ADMIN)
   // ==========================================================

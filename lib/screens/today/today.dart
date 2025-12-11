@@ -158,8 +158,8 @@ class _TodayPageState extends State<TodayPage> {
               if (taskIdsToDelete.isNotEmpty) {
                 await TaskService.instance.deleteMultipleTasks(taskIdsToDelete);
               }
-              for (var hId in habitIdsToDelete) {
-                await HabitService.instance.deleteHabit(hId);
+              if (habitIdsToDelete.isNotEmpty) {
+                await HabitService.instance.deleteMultipleHabits(habitIdsToDelete);
               }
 
               if (mounted) {
