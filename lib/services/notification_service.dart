@@ -4,6 +4,7 @@ import 'package:timezone/data/latest.dart' as tz;
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:flutter/material.dart';
+import 'dart:io';
 
 class NotificationService {
   static final NotificationService instance = NotificationService._internal();
@@ -19,33 +20,27 @@ class NotificationService {
   Future<void> initialize() async {
     if (_isInitialized) return;
 
-    tz.initializeTimeZones();
     try {
+      tz.initializeTimeZones();
       final String timeZoneName = await FlutterTimezone.getLocalTimezone();
       tz.setLocalLocation(tz.getLocation(timeZoneName));
     } catch (e) {
-      // Fallback về múi giờ VN nếu lỗi
-      try {
-        tz.setLocalLocation(tz.getLocation('Asia/Ho_Chi_Minh'));
-      } catch (_) {
-        tz.setLocalLocation(tz.getLocation('UTC'));
-      }
+      debugPrint("⚠️ Lỗi Timezone: $e -> Dùng UTC");
+      tz.setLocalLocation(tz.getLocation('UTC')); 
     }
 
     const AndroidInitializationSettings androidSettings =
         AndroidInitializationSettings('@mipmap/ic_launcher');
 
-    const DarwinInitializationSettings iosSettings = DarwinInitializationSettings(
-      requestAlertPermission: false,
-      requestBadgePermission: false,
-      requestSoundPermission: false,
+    // Cấu hình iOS cần xin quyền ngay lúc init để tránh lỗi
+    final DarwinInitializationSettings iosSettings = DarwinInitializationSettings(
+      requestAlertPermission: true,
+      requestBadgePermission: true,
+      requestSoundPermission: true,
     );
 
     await _notificationsPlugin.initialize(
-      const InitializationSettings(android: androidSettings, iOS: iosSettings),
-      onDidReceiveNotificationResponse: (details) {
-        // Xử lý khi người dùng bấm vào thông báo (nếu cần điều hướng)
-      },
+      InitializationSettings(android: androidSettings, iOS: iosSettings),
     );
     
     _isInitialized = true;
@@ -56,10 +51,22 @@ class NotificationService {
   }
 
   Future<bool> requestPermission() async {
-    final androidImplementation = _notificationsPlugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
-    if (androidImplementation != null) {
-      await androidImplementation.requestNotificationsPermission();
-      await androidImplementation.requestExactAlarmsPermission();
+    if (Platform.isAndroid) {
+      final androidImplementation = _notificationsPlugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      
+      // 1. Xin quyền hiện thông báo (Android 13+)
+      if (androidImplementation != null) {
+        await androidImplementation.requestNotificationsPermission();
+      }
+
+      // 2. Xin quyền Lịch chính xác (Exact Alarm) - Android 12+
+      // Nếu không có quyền này, hàm zonedSchedule sẽ CRASH app
+      var status = await Permission.scheduleExactAlarm.status;
+      if (status.isDenied) {
+        // Trên một số máy, phải mở setting cho user bật
+        // Nhưng tạm thời ta request, nếu user từ chối thì chịu
+        await Permission.scheduleExactAlarm.request();
+      }
     }
     return true;
   }
@@ -91,6 +98,13 @@ class NotificationService {
   }) async {
     if (!_isInitialized) await initialize();
 
+    // [FIX] Kiểm tra quyền trước khi đặt lịch để tránh crash
+    if (Platform.isAndroid) {
+       if (await Permission.scheduleExactAlarm.isDenied) {
+         debugPrint("❌ Không có quyền Exact Alarm -> Bỏ qua đặt lịch để tránh crash");
+         return; 
+       }
+    }
     // Hủy cũ trước khi đặt mới
     await cancelNotificationForHabit(habitId);
 

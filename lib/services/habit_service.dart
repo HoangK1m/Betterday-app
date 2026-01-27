@@ -153,14 +153,19 @@ class HabitService {
     DocumentReference docRef = await _firestore.collection('habits').add(newHabit);
     // [LÊN LỊCH THÔNG BÁO]
     if (reminderTime != null) {
-       await _scheduleNotificationForHabit(
-         habitId: docRef.id,
-         title: title,
-         reminderTime: reminderTime,
-         frequency: frequency,
-         repeatInterval: repeatInterval,
-         startDate: startDate
-       );
+      try {
+        await _scheduleNotificationForHabit(
+          habitId: docRef.id,
+          title: title,
+          reminderTime: reminderTime,
+          frequency: frequency,
+          repeatInterval: repeatInterval,
+          startDate: startDate
+        );
+      } catch (e) {
+        debugPrint("⚠️ Lỗi lên lịch thông báo: $e");
+        // Không throw lỗi ra ngoài để UI vẫn pop được
+      }
     }
   }
 
