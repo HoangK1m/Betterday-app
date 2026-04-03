@@ -70,69 +70,6 @@ Với thông điệp *"Mỗi ngày tốt hơn 1%"*, ứng dụng kết hợp gi�
 
 -----
 
-## 🚀 Hướng dẫn Cài đặt & Chạy dự án
-
-### Yêu cầu tiên quyết
-
-  * Flutter SDK (Phiên bản mới nhất, tương thích Dart 3.0+)
-  * Tài khoản Firebase
-  * API Key từ Google AI Studio (Gemini)
-
-### Bước 1: Clone dự án
-
-```bash
-git clone https://github.com/voloi04/betterday_app.git
-cd betterday_app
-```
-
-### Bước 2: Cài đặt thư viện
-
-```bash
-flutter pub get
-```
-
-### Bước 3: Cấu hình Môi trường (.env)
-
-Tạo file `.env` ở thư mục gốc và thêm API Key của bạn:
-
-```env
-GEMINI_API_KEY=YOUR_API_KEY_HERE
-```
-
-### Bước 4: Cấu hình Firebase
-
-1.  Tạo project trên Firebase Console.
-2.  Thêm ứng dụng Android/iOS.
-3.  Tải file `google-services.json` (Android) và `GoogleService-Info.plist` (iOS) vào thư mục tương ứng.
-4.  Bật **Authentication** (Email/Password, Google).
-5.  Tạo **Firestore Database**.
-
-### Bước 5: Cấu hình Android (Quan trọng)
-
-Do sử dụng các thư viện mới, cần bật `Core Library Desugaring` trong `android/app/build.gradle`:
-
-```gradle
-android {
-    compileOptions {
-        coreLibraryDesugaringEnabled true
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
-    }
-}
-
-dependencies {
-    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4'
-}
-```
-
-### Bước 6: Chạy ứng dụng
-
-```bash
-flutter run
-```
-
------
-
 ## 📂 Cấu trúc thư mục
 
 ```
@@ -158,16 +95,6 @@ lib/
 │   └── today/                 # Màn hình chính "Hôm nay"
 └── ...
 ```
-
-
------
-
-## 🤝 Đóng góp
-
-Mọi đóng góp đều được hoan nghênh\! Nếu bạn tìm thấy lỗi hoặc muốn đề xuất tính năng mới:
-
-Liên hệ: 17vovanloi@gmail.com
-
 -----
 
 **BetterDay** - Xây dựng phiên bản tốt hơn của chính bạn, ngay hôm nay\!
